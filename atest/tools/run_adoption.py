@@ -22,7 +22,7 @@ from evidence_output import (  # noqa: E402
     write_diagnostic_json,
 )
 PACKAGE_SPEC = (
-    "git+https://github.com/AmanitaHouse/ATestFramework.git@ca8af2bce136e87da349f251e19831380a0cd726"
+    "git+https://github.com/AmanitaHouse/ATestFramework.git@36c762aac816e14d08d8d6472b1ff74d22253e71"
 )
 
 

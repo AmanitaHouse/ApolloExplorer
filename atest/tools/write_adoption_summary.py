@@ -20,9 +20,9 @@ def main() -> int:
     summary: dict = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "consumer": "ApolloExplorer/atest",
-        "package": "atestframework @ ca8af2bce136e87da349f251e19831380a0cd726",
+        "package": "atestframework @ 36c762aac816e14d08d8d6472b1ff74d22253e71",
         "resolved_from": (
-            "git+https://github.com/AmanitaHouse/ATestFramework.git@ca8af2bce136e87da349f251e19831380a0cd726"
+            "git+https://github.com/AmanitaHouse/ATestFramework.git@36c762aac816e14d08d8d6472b1ff74d22253e71"
         ),
         "artefacts": {},
     }

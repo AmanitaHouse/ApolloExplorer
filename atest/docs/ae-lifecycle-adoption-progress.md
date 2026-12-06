@@ -4,10 +4,11 @@
 > `APOLLOEXPLORER_DISPOSABLE_LIFECYCLE_ADOPTION`; genuine `FAIL` recorded on
 > post-cleanup memory reclamation (**no PASS claimed**)  
 > **Date:** 2026-12-06  
-> **Pinned installed framework commit:** `AmanitaHouse/ATestFramework@ca8af2bce136e87da349f251e19831380a0cd726`
-> (non-editable `site-packages` install; no hardcoded `ATestFramework/src` dependency).
-> Run `289d6efd` executed against `efae401`; `ca8af2b` adds harness-owned
-> emulator sessions and reclaim-gated recovery.
+> **Pinned installed framework commit:** `AmanitaHouse/ATestFramework@36c762aac816e14d08d8d6472b1ff74d22253e71`
+> (`main`, squash-merge of PR #36; non-editable `site-packages` install; no
+> hardcoded `ATestFramework/src` dependency). Run `289d6efd` executed against
+> `efae401`; `36c762a` adds harness-owned emulator sessions and reclaim-gated
+> recovery bound to the tainting run.
 
 ## Completed and independently verified
 
@@ -18,6 +19,7 @@
 | Shell-route `Execute` delivery | Resolved via `ATestFramework@efae401` (`deliver_shell_command` state classification + `Delay(250)`); launcher Shell-route completed cleanly (`PASS`, `ATEST_APP_OK`, `rc=0`, staging cleaned) |
 | Pinned installed framework package only | `atest/pyproject.toml`, `atest/tools/run_ae_lifecycle_adoption.py`, `atest/tools/run_adoption.py`, `atest/tools/write_adoption_summary.py`, `atest/README.md` enforce a non-editable pinned install from `site-packages` |
 | Harness-owned WinUAE lifecycle | `run_ae_lifecycle_adoption.py` launches WinUAE only through `atestframework.session.ManagedSession`; teardown (process gone, descendants gone, endpoint `127.0.0.1:16801` released) is verified on success, failure, timeout, exception and cancellation, and acceptance requires `teardown_verified`. A TAINTED target is refused before any emulator is launched. See [`../AGENTS.md`](../AGENTS.md) |
+| Write-once consumer evidence | `atest/evidence_output.py`: diagnostic tools write only to fresh `evidence/diagnostics/<run>/` directories, acceptance summaries to `evidence/adoption/runs/<run>/`; overwrites and writes into `evidence/adoption`, `evidence/review`, `evidence/raw` or `artifacts/` are refused, so historical acceptance evidence (including the `289d6efd` summary) cannot be overwritten |
 | Disabled legacy adapter & preserved `b70adab4` evidence | `ae_disposable_lifecycle` unregistered & fails closed; `targets/disposable_lifecycle.json` & `tests/disposable_ae_lifecycle.json` disabled; `ae_genuine_lifecycle_ok` fails closed; `b70adab4` review pack & `GENUINE_LIFECYCLE_SUMMARY.json` preserved |
 | Startup, readiness & DIR fixture (`289d6efd`) | TCP `30302` ready, handshake `1.3.0U`, `RAM:AEFixture` DIR match (`marker.txt`, `subdir`) |
 | Documented protocol shutdown & task termination (`289d6efd`) | `PMT_SHUTDOWN_SERVER` → verified `PMT_CLOSING` (`0x00000008`, `"Server is shutting down."`) + peer socket EOF; port `30302` closed; zero `ApolloExplorerSrv` / `AEDiscoveryThread` / `AEClientThread` / interactive Shell tasks (steady-state `17` tasks) |
@@ -55,8 +57,9 @@ defect record is
 An earlier post-run recovery measurement verified `tasks` (17), `health`
 (`verified_healthy`), `filesystem` (`confirmed_absent`) and `resources`
 (`reserve_ok`), but it did not compare free memory with the tainting run's
-baseline. Under `ATestFramework@ca8af2b` that is no longer sufficient: the
+baseline. Under `ATestFramework@36c762a` that is no longer sufficient: the
 target record now carries `recovery_requirements: ["reclaim_verified"]`, the
+reclaim baseline is taken only from the tainting run's own evidence, the
 earlier verification has been invalidated (`recovery_verified: false`), and the
 original taint reason (`free memory not restored to baseline`) is preserved.
 `disposable-amigaos-a4000` remains **TAINTED**. Clearing it requires free memory
