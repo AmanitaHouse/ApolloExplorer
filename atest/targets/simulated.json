@@ -1,0 +1,7 @@
+{
+  "adapter": "simulated",
+  "target_id": "apolloexplorer-sim",
+  "machine_id": "apolloexplorer-sim",
+  "state_dir": ".atestframework/host-state/simulated",
+  "extensions": ["consumer_extensions"]
+}

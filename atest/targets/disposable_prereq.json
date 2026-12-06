@@ -1,0 +1,16 @@
+{
+  "adapter": "confined_echo_shell",
+  "target_id": "apolloexplorer-disposable-prereq",
+  "machine_id": "disposable-amigaos-a4000",
+  "state_dir": ".atestframework/host-state/disposable-amigaos",
+  "adapter_options": {
+    "host": "127.0.0.1",
+    "port": 16801,
+    "roster": "127.0.0.1",
+    "key_path": "/mnt/d/Development/per/ATestFramework/.atestframework/host-state/physical-enablement/disposable-r92-a4000/evidence/shell-route-rehearsal/disposable-shell-route.key",
+    "amigent_src": "/tmp/amigent-areac-c-req3/src",
+    "environment": "workbench",
+    "objective_authorised": true,
+    "require_tls": false
+  }
+}

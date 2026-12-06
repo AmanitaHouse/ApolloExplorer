@@ -1,0 +1,34 @@
+{
+  "id": "ae.disposable.lifecycle",
+  "disabled": true,
+  "historical_evidence_only": true,
+  "disabled_reason": "Rejected after run b70adab4; confined micro-app vehicle (observe_confined_shell_app + ATEST_APP_OK) is retired for AE daemon lifecycle acceptance. Superseded by ae_application_lifecycle / lifecycle.ae.disposable.minimal (ADR-0013).",
+  "description": "DISABLED legacy disposable AE lifecycle definition (preserved for b70adab4 rejection record only).",
+  "environment": "workbench",
+  "required_capabilities": [
+    "ae.disposable_lifecycle.disabled_legacy",
+    "obs.confined_shell_app",
+    "sim.baseline"
+  ],
+  "resources": {
+    "min_free_bytes": 0,
+    "max_scratch_bytes": 131072
+  },
+  "safety": {
+    "write_scope": "ram_volatile"
+  },
+  "prepare": [],
+  "execute": [
+    {"op": "observe_confined_shell_app"}
+  ],
+  "assertions": [
+    {"kind": "output_equals", "value": "ATEST_APP_OK"},
+    {"kind": "return_code_equals", "value": 0}
+  ],
+  "evidence": [
+    {"kind": "stdout"},
+    {"kind": "baseline"}
+  ],
+  "cleanup": [],
+  "cleanup_verify": []
+}

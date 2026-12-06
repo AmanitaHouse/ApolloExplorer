@@ -1,0 +1,63 @@
+{
+  "defect_id": "AE-RECLAIM-289d6efd",
+  "status": "open_recorded_only",
+  "product_code_modified": false,
+  "run_id": "289d6efd-47ce-4180-87c8-0d5f14abb998",
+  "test_id": "lifecycle.ae.disposable.minimal",
+  "target_id": "disposable-amigaos-a4000",
+  "target_disposition": "TAINTED",
+  "framework_commit": "efae401eadb2113c0fa0c635186d8c4b2c927add",
+  "server_binary_sha256": "12b837d0d83ad696153d9714e86e862e0ddc4be9676b305d966bcc26509d929d",
+  "server_source_base": "c8876b3744a7e0ed4fcc64cb27938d8b59f83894",
+  "measured": {
+    "category": "independently_verified",
+    "baseline_free_bytes": 9468088,
+    "final_free_bytes": 9258360,
+    "reclaim_deficit_bytes": 209728,
+    "reclaim_clamp_bytes": 64,
+    "functional": "FAIL",
+    "cleanup": "CLEANUP_FAILED",
+    "tainted": true,
+    "lifecycle_checks_passed": [
+      "launcher_start",
+      "tcp_30302_ready",
+      "dir_fixture",
+      "pmt_shutdown_server_pmt_closing_eof",
+      "task_and_port_termination",
+      "target_health_verified_healthy",
+      "filesystem_confirmed_absent"
+    ]
+  },
+  "source_defects": {
+    "category": "inference_from_source_inspection",
+    "items": [
+      {
+        "id": "D1",
+        "file": "Amiga/DirectoryList.c",
+        "lines": "29-30,101-102",
+        "summary": "file-scope dirListMsg AllocVec(MAX_MESSAGE_LENGTH*5) never freed",
+        "bytes": 174080,
+        "upstream_main_c28805d": "changed: per-call allocation freed by caller (not re-tested)"
+      },
+      {
+        "id": "D2",
+        "file": "Amiga/SendFile.c",
+        "lines": "201-210,226-236",
+        "summary": "interior pointer passed to FreeVec for startOfFilesendMessage; context not freed",
+        "bytes": 34816,
+        "upstream_main_c28805d": "changed in 92af1f4: pointer arithmetic removed, context freed (not re-tested)"
+      },
+      {
+        "id": "D3",
+        "file": "Amiga/ApolloExplorerServerAmiga.c",
+        "lines": "readArguments ~101-109",
+        "summary": "FreeArgs(rdargs) unreachable after return",
+        "bytes": null,
+        "upstream_main_c28805d": "still present"
+      }
+    ],
+    "attributed_bytes": 208896,
+    "unattributed_bytes": 832
+  },
+  "recovery_policy": "taint not cleared on application exit and absent RAM paths; reclaim_verified against baseline 9468088 within 64 bytes plus operator confirmation required"
+}

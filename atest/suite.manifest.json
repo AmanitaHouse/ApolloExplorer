@@ -1,0 +1,11 @@
+{
+  "id": "apolloexplorer.adoption.sim",
+  "tests": [
+    "tests/sim_ae_lifecycle.json",
+    "tests/sim_limitation_record.json"
+  ],
+  "expected": {
+    "ae.sim.lifecycle": {"functional": "PASS"},
+    "ae.sim.limitation_record": {"functional": "PASS"}
+  }
+}

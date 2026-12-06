@@ -1,0 +1,34 @@
+{
+  "id": "ae.sim.limitation_record",
+  "description": "Demonstrate fail-closed limitation recording without bypassing lifecycle controls",
+  "environment": "cli_without_workbench",
+  "required_capabilities": [
+    "ae.findings",
+    "sim.baseline"
+  ],
+  "resources": {
+    "min_free_bytes": 0,
+    "max_scratch_bytes": 0
+  },
+  "safety": {
+    "write_scope": "none"
+  },
+  "prepare": [],
+  "execute": [
+    {
+      "op": "ae_record_limitation",
+      "code": "NO_DAEMON_LIFECYCLE_ADAPTER",
+      "detail": "Published confined_shell_app waits for micro-app completion; AE server is long-lived"
+    }
+  ],
+  "assertions": [
+    {"kind": "output_equals", "value": "AE_LIMITATION:NO_DAEMON_LIFECYCLE_ADAPTER"},
+    {"kind": "return_code_equals", "value": 0}
+  ],
+  "evidence": [
+    {"kind": "stdout"},
+    {"kind": "baseline"}
+  ],
+  "cleanup": [],
+  "cleanup_verify": []
+}

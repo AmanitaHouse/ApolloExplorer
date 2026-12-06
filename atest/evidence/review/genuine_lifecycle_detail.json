@@ -1,0 +1,26 @@
+{
+  "shell_route": {
+    "outcome": "PASS",
+    "reason": "app token satisfied; staging cleaned",
+    "oracle_ok": true,
+    "oracle_detail": "app token satisfied",
+    "stdout": "ATEST_APP_OK",
+    "rc": 0
+  },
+  "ae_port_ready": true,
+  "version": {
+    "major": 1,
+    "minor": 3,
+    "rev": 0,
+    "release_type": "U"
+  },
+  "dir_names": [
+    "subdir",
+    "marker.txt"
+  ],
+  "dir_match": true,
+  "listen_port_reclaimed": true,
+  "version_token": "1.3.0U",
+  "fixture_oracle": "DIR=marker.txt,subdir",
+  "ok": true
+}

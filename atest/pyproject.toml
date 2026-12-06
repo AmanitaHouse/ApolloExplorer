@@ -1,0 +1,15 @@
+[project]
+name = "apolloexplorer-atest"
+version = "0.1.0"
+description = "ApolloExplorer independent consumer of ATestFramework (ADR-0013)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "atestframework @ git+https://github.com/AmanitaHouse/ATestFramework.git@36c762aac816e14d08d8d6472b1ff74d22253e71",
+]
+
+[project.optional-dependencies]
+dev = []
+
+[tool.setuptools.packages.find]
+include = ["protocol*"]

@@ -1,0 +1,19 @@
+{
+  "disabled": true,
+  "historical_evidence_only": true,
+  "disabled_reason": "Rejected after run b70adab4 (Software Failure #80000008 and acceptance-contract defects); superseded by ae_application_lifecycle under ADR-0013.",
+  "superseded_by": "ae_application_lifecycle",
+  "adapter": "ae_disposable_lifecycle__disabled",
+  "target_id": "apolloexplorer-disposable-lifecycle",
+  "machine_id": "apolloexplorer-disposable-ae-5",
+  "state_dir": ".atestframework/host-state/disposable-lifecycle",
+  "extensions": [],
+  "adapter_options": {
+    "host": "127.0.0.1",
+    "port": 16801,
+    "roster": "127.0.0.1",
+    "environment": "workbench",
+    "objective_authorised": false,
+    "require_tls": false
+  }
+}

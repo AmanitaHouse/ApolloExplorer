@@ -1,0 +1,19 @@
+{
+  "generated_at": "2026-12-06T00:45:00Z",
+  "binary_name": "ApolloExplorerSrv",
+  "status": "verified",
+  "crossdev_prefix": "/home/ami/ApolloCrossDev/Compilers/GCC-6.50-Stable",
+  "crossdev_note": "Makefile GCC-6.50-Patched absent; Stable m68k-amigaos-gcc 6.5.0b used for 68040 build",
+  "crossdev_locations_found": [
+    "/home/ami/ApolloCrossDev",
+    "/mnt/d/temp/ApolloCrossDev"
+  ],
+  "sha256": "12b837d0d83ad696153d9714e86e862e0ddc4be9676b305d966bcc26509d929d",
+  "size_bytes": 33448,
+  "workload_id": "apolloexplorer.server",
+  "launcher": {
+    "sha256": "101aa5e2c54564332848d77043c778b180c2cd9adb6159fa54b85e7257df1428",
+    "size_bytes": 7604,
+    "workload_id": "apolloexplorer.lifecycle_launcher"
+  }
+}

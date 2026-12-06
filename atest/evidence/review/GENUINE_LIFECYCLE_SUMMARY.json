@@ -1,0 +1,24 @@
+{
+  "milestone": "genuine_disposable_lifecycle_PASS_REJECTED",
+  "assessment_prior": "adoption_complete_with_findings",
+  "package": "atestframework==0.1.0rc1",
+  "run_id": "b70adab4-5f59-4098-b741-23eb62ed2621",
+  "prior_recorded_functional": "PASS",
+  "acceptance": "REJECTED",
+  "rejection_reason": {
+    "operator_confirmed": "AmigaOS Software Failure requester #80000008 observed on disposable WinUAE",
+    "contract_defects": [
+      "verify_cleanup_port_only",
+      "cleanup_suppresses_errors_clears_ownership",
+      "cleanup_safe_unconditional_true",
+      "synthesised_ATEST_APP_OK",
+      "no_software_failure_or_health_gate",
+      "no_crash_vs_orderly_distinction",
+      "unowned_recursive_staging_wipe",
+      "framework_cleanup_skipped"
+    ]
+  },
+  "investigation": "docs/b70adab4-pass-rejection-and-crash-investigation.md",
+  "framework_gap": "DAEMON_LIFECYCLE_ACCEPTANCE_CONTRACT",
+  "notes": "Do not treat TCP reclaim or synthesised micro-app oracle as success. Raw preservation under evidence/raw/crash-reject-b70adab4/."
+}

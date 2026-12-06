@@ -1,0 +1,14 @@
+{
+  "id": "ae.expected_lifecycle",
+  "summary_token": "AE_LIFECYCLE_OK",
+  "stages": [
+    "tcp_prereqs",
+    "network_isolation",
+    "session_start",
+    "protocol_ready",
+    "dir_list_ram_fixture",
+    "orderly_shutdown",
+    "resource_reclaim"
+  ],
+  "version": {"major": 1, "minor": 3, "rev": 0, "release_type": "U"}
+}
