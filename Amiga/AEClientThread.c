@@ -10,7 +10,10 @@
 #ifdef __GNUC__
 #include <stdio.h>
 #include <unistd.h>
+#include <errno.h>
 #include <sys/filio.h>
+#include <sys/time.h>
+#include <netinet/tcp.h>
 #include <proto/dos.h>
 #include <clib/exec_protos.h>
 //#include <clib/timer_protos.h>
@@ -118,7 +121,10 @@ void removeClientThreadFromList( ClientThread_t *client )
 	{
 		ClientThread_t *nextNode = node->next;
 		ClientThread_t *previousNode = node->previous;
-		if( node == client || node->process == client->process )
+		//Match on the entry itself only.  AmigaOS reuses Process addresses, so matching on
+		//the process could unlink and free a different (stale) entry while leaving this
+		//one linked with NULLed pointers.
+		if( node == client )
 		{
 			//We found the node in question.
 			//Relink the nodes before and after this node with each other
@@ -308,6 +314,32 @@ void startClientThread( struct Library *SocketBase, struct MsgPort *msgPort, SOC
 		}
 		dbglog( "[master] Got the listen port for the new client %d.\n", clientPort );
 
+		//Generate a new client entry.  Register it BEFORE replying: the reply releases the
+		//child, and a child whose client never reconnects removes itself from the list
+		//within seconds.  Adding the entry after that left a stale entry behind, pointing
+		//at the exited child's deleted message port.
+		ClientThread_t *clientThread = AllocVec( sizeof( *clientThread ), MEMF_CLEAR|MEMF_FAST );
+		if( clientThread != NULL )
+		{
+			clientThread->process = clientProcess;
+			clientThread->port = clientPort;
+			clientThread->messagePort = clientMessage->mn_ReplyPort;
+
+			//Get the peer name
+			struct sockaddr_in name;
+			socklen_t nameLen = sizeof( name );
+			getpeername( clientSocket, (struct sockaddr *)&name, &nameLen );
+			memcpy( clientThread->ip, &name.sin_addr.s_addr, 4 );
+			dbglog( "[Master] created thread for IP %u.%u.%u.%u:%d\n", 
+										(UBYTE)clientThread->ip[ 0 ],
+										(UBYTE)clientThread->ip[ 1 ],
+										(UBYTE)clientThread->ip[ 2 ],
+										(UBYTE)clientThread->ip[ 3 ],
+										clientThread->port );
+
+			addClientThreadToList( clientThread );
+		}
+
 		//Send a reply
 		ReplyMsg( (struct Message*)newClientMessage );
 		dbglog( "[master] Reply to child.\n" );
@@ -330,25 +362,6 @@ void startClientThread( struct Library *SocketBase, struct MsgPort *msgPort, SOC
 			dbglog( "[master] Only sent %d bytes of %d.\n", bytesSent, reconnectMessage.header.length );
 		}		
 
-		//Generate a new client entry
-		ClientThread_t *clientThread = AllocVec( sizeof( *clientThread ), MEMF_CLEAR|MEMF_FAST );
-		clientThread->process = clientProcess;
-		clientThread->port = clientPort;
-		clientThread->messagePort = clientMessage->mn_ReplyPort;
-
-		//Get the peer name
-		struct sockaddr_in name;
-		socklen_t nameLen = sizeof( name );
-		getpeername( clientSocket, (struct sockaddr *)&name, &nameLen );
-		memcpy( clientThread->ip, &name.sin_addr.s_addr, 4 );
-		dbglog( "[Master] created thread for IP %u.%u.%u.%u:%d\n", 
-									(UBYTE)clientThread->ip[ 0 ],
-									(UBYTE)clientThread->ip[ 1 ],
-									(UBYTE)clientThread->ip[ 2 ],
-									(UBYTE)clientThread->ip[ 3 ],
-									clientThread->port );
-
-		addClientThreadToList( clientThread );
 		dbglog( "[master] Done handling the new inbound connection.\n" );
 
 		CloseSocket( clientSocket );
@@ -361,8 +374,33 @@ void startClientThread( struct Library *SocketBase, struct MsgPort *msgPort, SOC
 //thread counter exactly once as our final act before returning into the system.
 static void clientThread()
 {
+	//Nobody sits at the Amiga to answer a DOS requester ("Please insert volume ..."):
+	//it would block this connection until clicked away.  With pr_WindowPtr = -1 the
+	//DOS call fails with an error instead, and shell commands run via SystemTagList
+	//inherit the setting.  The process ends with us, so there is nothing to restore.
+	((struct Process *)FindTask( NULL ))->pr_WindowPtr = (APTR)-1;
+
 	clientThreadBody();
 	Forbid(); g_ActiveThreadCount--; Permit();
+}
+
+//Has the client closed the connection?  Only call this when FIONREAD reported 0 bytes:
+//an idle and a closed connection both look like that.  A non-blocking recv(MSG_PEEK)
+//tells them apart (0 = closed, EWOULDBLOCK = idle) without WaitSelect(), which the
+//server avoids on purpose (see the master loop).
+static BOOL clientHasClosed( struct Library *SocketBase, SOCKET clientSocket )
+{
+	char probe;
+	LONG nonBlocking = 1;
+	IoctlSocket( clientSocket, FIONBIO, &nonBlocking );
+	LONG received = recv( clientSocket, &probe, 1, MSG_PEEK );
+	LONG error = ( received < 0 ) ? Errno() : 0;
+	nonBlocking = 0;
+	IoctlSocket( clientSocket, FIONBIO, &nonBlocking );
+
+	if( received == 0 ) return TRUE;
+	if( received < 0 && error != EWOULDBLOCK && error != EAGAIN ) return TRUE;
+	return FALSE;
 }
 
 static void clientThreadBody()
@@ -373,6 +411,19 @@ static void clientThreadBody()
 	struct sockaddr_in addr __attribute__((aligned(4))) ;
 	LONG returnCode = 0;
 	unsigned short newPort = g_NextClientPort++;		//Here we will also store our client port
+
+	//Everything exit_child frees.  These must be set before the first goto exit_child (the
+	//reconnect timeout); jumping past their initialisation made the exit path FreeVec()
+	//and UnLock() stack garbage: "Memory header not located" in AEClientThread.
+	ProtocolMessage_t *message __attribute__((aligned(4))) = NULL;
+	FileSendContext_t *fileSendContext = NULL;
+	FileReceiveContext_t *fileReceiveContext = NULL;
+	DeleteContext_t *deleteContext = NULL;
+	BPTR cdLock = 0;		//Current directory lock for this shell session (0 = use task default)
+	//The directory DOS gave this process.  DOS unlocks pr_CurrentDir when the process
+	//ends, so it must be the current directory again before cdLock is unlocked;
+	//otherwise cdLock was unlocked twice and the original lock leaked.
+	BPTR originalDir = ((struct Process *)FindTask( NULL ))->pr_CurrentDir;
 
 	//saftey check for the port number
 	if( g_NextClientPort > 50000 ) g_NextClientPort = 40000;
@@ -554,38 +605,70 @@ static void clientThreadBody()
 	ULONG sendBufferSize = 0;
 	ULONG receiveBufferSize = 0;
 	socklen_t varLen = sizeof( sendBufferSize );
-	
-	returnCode = getsockopt( newClientSocket, IPPROTO_TCP, SO_RCVBUF, &receiveBufferSize, &varLen );
-	returnCode = getsockopt( newClientSocket, IPPROTO_TCP, SO_SNDBUF, &sendBufferSize, &varLen );
+
+	returnCode = getsockopt( newClientSocket, SOL_SOCKET, SO_RCVBUF, &receiveBufferSize, &varLen );
+	returnCode = getsockopt( newClientSocket, SOL_SOCKET, SO_SNDBUF, &sendBufferSize, &varLen );
 	dbglog( "[child] Buffer sizes %lu (snd) %lu (rcv)\n", sendBufferSize, receiveBufferSize );
 
-	//Set new buffer sizes (but unaligned with the largest message size to see if it helps the stall)
-	sendBufferSize = 1514*3;
-	receiveBufferSize = 1514*3;
-	returnCode = setsockopt( newClientSocket, IPPROTO_TCP, SO_RCVBUF, &receiveBufferSize, varLen );
-	returnCode = setsockopt( newClientSocket, IPPROTO_TCP, SO_SNDBUF, &sendBufferSize, varLen );
+	//The previous stall workaround shrank these to 1514*3 (~4.5KB), which caps the TCP
+	//window (and therefore throughput ~= window/RTT) far below what a 100Mbit link can
+	//sustain.  The actual stall cause was Nagle/delayed-ACK interaction (see TCP_NODELAY
+	//below), not buffer size, so we can give the socket a generous window instead.
+	sendBufferSize = 65536;
+	receiveBufferSize = 65536;
+	returnCode = setsockopt( newClientSocket, SOL_SOCKET, SO_RCVBUF, &receiveBufferSize, varLen );
+	returnCode = setsockopt( newClientSocket, SOL_SOCKET, SO_SNDBUF, &sendBufferSize, varLen );
 
 	//Check that they took hold
-	returnCode = getsockopt( newClientSocket, IPPROTO_TCP, SO_RCVBUF, &receiveBufferSize, &varLen );
-	returnCode = getsockopt( newClientSocket, IPPROTO_TCP, SO_SNDBUF, &sendBufferSize, &varLen );
+	returnCode = getsockopt( newClientSocket, SOL_SOCKET, SO_RCVBUF, &receiveBufferSize, &varLen );
+	returnCode = getsockopt( newClientSocket, SOL_SOCKET, SO_SNDBUF, &sendBufferSize, &varLen );
 	dbglog( "[child] Adjusted buffer sizes %lu (snd) %lu (rcv)\n", sendBufferSize, receiveBufferSize );
+
+	//Disable Nagle's algorithm.  Without this, small writes (headers, acks, chunk
+	//confirms) sit buffered waiting to coalesce and interact badly with the peer's
+	//delayed ACKs, producing the multi-10ms "stalls" the buffer shrink above was
+	//originally (mis-)diagnosed to fix.
+	static int noDelayYes = 1;
+	returnCode = setsockopt( newClientSocket, IPPROTO_TCP, TCP_NODELAY, &noDelayYes, sizeof( noDelayYes ) );
+	dbglog( "[child] TCP_NODELAY setsockopt returned %ld\n", returnCode );
+
+	//Bound every blocking recv() and send().  getMessage() now waits for a message that
+	//arrives in pieces instead of giving up, so it needs a limit for a client that stops
+	//halfway; and a send to a client that no longer reads must not block this thread for
+	//good.  When either expires, the connection is closed.
+	struct timeval socketTimeout;
+	socketTimeout.tv_sec = 10;
+	socketTimeout.tv_usec = 0;
+	returnCode = setsockopt( newClientSocket, SOL_SOCKET, SO_RCVTIMEO, &socketTimeout, sizeof( socketTimeout ) );
+	dbglog( "[child] SO_RCVTIMEO setsockopt returned %ld\n", returnCode );
+	socketTimeout.tv_sec = 30;
+	returnCode = setsockopt( newClientSocket, SOL_SOCKET, SO_SNDTIMEO, &socketTimeout, sizeof( socketTimeout ) );
+	dbglog( "[child] SO_SNDTIMEO setsockopt returned %ld\n", returnCode );
 
 	//Enable the keep alive so that crashed clients won't keep the client thread alive
 	static int keepAliveYes = 1;
-	returnCode = setsockopt( newClientSocket, IPPROTO_TCP, SO_KEEPALIVE, &keepAliveYes, sizeof( keepAliveYes ) );	//This doesn't work!!!!
+	returnCode = setsockopt( newClientSocket, SOL_SOCKET, SO_KEEPALIVE, &keepAliveYes, sizeof( keepAliveYes ) );
 
 
 	//Let's reserve some memory for each of the messages
-	ProtocolMessage_t *message __attribute__((aligned(4))) = AllocVec( MAX_MESSAGE_LENGTH, MEMF_FAST|MEMF_CLEAR );
+	message = AllocVec( MAX_MESSAGE_LENGTH, MEMF_FAST|MEMF_CLEAR );
 
-	//Create a filesend context
-	FileSendContext_t *fileSendContext = allocateFileSendContext();
+	//Create the per-connection file transfer and delete contexts.  These hold all state
+	//of an operation, so concurrent clients never share a file handle, anchor or message.
+	fileSendContext = allocateFileSendContext();
+	fileReceiveContext = allocateFileReceiveContext();
+	deleteContext = allocateDeleteContext();
 
 	//Start reading all inbound messages
 	int bytesRead = 0;
 	volatile char keepThisConnectionRunning = 1;
 	LONG bytesAvailable = 0;
 	LONG inactivityCount = 300;
+	if( message == NULL || fileSendContext == NULL || fileReceiveContext == NULL || deleteContext == NULL )
+	{
+		dbglog( "[child] Out of memory setting up the connection.  Closing it.\n" );
+		keepThisConnectionRunning = 0;
+	}
 	while( keepThisConnectionRunning && g_KeepServerRunning )
 	{
 
@@ -626,6 +709,17 @@ static void clientThreadBody()
 					dbglog( "[child] Staring the shutdown.\n" );
 					goto exit_child;
 				}
+			}
+
+			//End the thread as soon as the client has gone.  Before, a finished acp/ash
+			//call left its thread (with socket and ~100 KB of buffers) running until the
+			//second inactivity ping failed, about 60 s later, and a burst of short calls
+			//piled up dozens of them.
+			if( clientHasClosed( SocketBase, newClientSocket ) )
+			{
+				dbglog( "[child] Client closed the connection.\n" );
+				keepThisConnectionRunning = 0;
+				continue;
 			}
 
 			//Check if we have reached the inactivity limit
@@ -764,6 +858,7 @@ static void clientThreadBody()
 					break;
 				}
 				sendMessage( SocketBase, newClientSocket, (ProtocolMessage_t*)list );
+				FreeVec( list );
 				break;
 			}
 			case PMT_GET_FILE:
@@ -848,7 +943,7 @@ static void clientThreadBody()
 					{
 						dbglog( "[child] error sending file chunk (error %d).  Abondoning connection.\n", bytesSent )
 						{
-							cleanupFileReceive();
+							cleanupFileSend( fileSendContext );
 							keepThisConnectionRunning = FALSE;
 							break;
 						}
@@ -912,7 +1007,7 @@ static void clientThreadBody()
 				strncpy( filePath, filePutMessage->filePath, MAX_FILEPATH_LENGTH );
 
 				//We need to check that we can write the requested file
-				ProtocolMessage_Ack_t *acknowledgeMessage = requestFileReceive( filePath );
+				ProtocolMessage_Ack_t *acknowledgeMessage = requestFileReceive( filePath, fileReceiveContext );
 				int bytesSent = sendMessage( SocketBase, newClientSocket, (ProtocolMessage_t*)acknowledgeMessage );
 				(void)bytesSent;
 				//dbglog( "[child] %d bytes sent during sending of ACK.\n", bytesSent );
@@ -944,19 +1039,19 @@ static void clientThreadBody()
 					dbglog( "[child] Expected a Start-of-Filesend message.  But that didn't arrive.  Aborting.\n" );
 					dbglog( "[child] Token 0x%08x Type 0x%08x Length %04u\n", message->token, message->type, message->length );
 					sendMessage( SocketBase, newClientSocket, (ProtocolMessage_t*)&ackMessage );
-					cleanupFileReceive();
+					cleanupFileReceive( fileReceiveContext );
 					break;
 				}
 				
 				ProtocolMessage_StartOfFileSend_t *startOfFileSend = ( ProtocolMessage_StartOfFileSend_t* )message;
 				dbglog( "[child] PutStartOfFileReceive address: 0x%08x ChunkCount %d Filesize %d\n", (unsigned int)startOfFileSend, startOfFileSend->numberOfFileChunks, startOfFileSend->fileSize );
-				putStartOfFileReceive( startOfFileSend );
+				putStartOfFileReceive( startOfFileSend, fileReceiveContext );
 
 				//Special Case.  If the file is zero bytes
 				if( startOfFileSend->numberOfFileChunks == 0 )
 				{
 					dbglog( "[child] Empty file sent.\n" );
-					cleanupFileReceive();
+					cleanupFileReceive( fileReceiveContext );
 					break;
 				}
 
@@ -974,30 +1069,33 @@ static void clientThreadBody()
 					if( !g_KeepServerRunning )
 					{
 						dbglog( "[child] Server shutting down, aborting file receive.\n" );
-						cleanupFileReceive();
+						cleanupFileReceive( fileReceiveContext );
 						keepThisConnectionRunning = 0;
 						goto exit_child;
 					}
 
-					//Let's give the client some time to send the next chunk, else we make a timeout
-					LONG bytesAvailable = 0;
-					LONG retryCount = 50;
-					IoctlSocket( newClientSocket, FIONREAD ,&bytesAvailable );
-					while( bytesAvailable < sizeof( ProtocolMessage_t ) && retryCount-- > 0 )
-					{
-						dbglog( "[child] Waiting on client to send bytes...... (waiting %ld)\r", retryCount );
-						Delay( 2 );
-						IoctlSocket( newClientSocket, FIONREAD ,&bytesAvailable );
-					}
+					//Let's give the client some time to send the next chunk, else we make a timeout.
+					//This blocks on WaitSelect() until data actually arrives (or the timeout
+					//expires) instead of polling FIONREAD with a Delay(2) (40ms) between checks.
+					//That polling granularity taxed every single chunk boundary - with a 5 chunk
+					//(160KB) in-flight window, 160KB/40ms is ~4MB/s, which was exactly the
+					//throughput ceiling being seen - independent of any TCP-level tuning.
+					fd_set waitFdSet;
+					FD_ZERO( &waitFdSet );
+					FD_SET( newClientSocket, &waitFdSet );
+					struct timeval selectTimeout;
+					selectTimeout.tv_sec = 2;	//2s stall timeout, matches the previous 50*Delay(2) budget
+					selectTimeout.tv_usec = 0;
+					int waitResult = WaitSelect( newClientSocket + 1, &waitFdSet, NULL, NULL, &selectTimeout, NULL );
 
-					//Are there some bytes here now?
-					if( bytesAvailable < sizeof( ProtocolMessage_t ) )
+					//Did we time out waiting for the client?
+					if( waitResult <= 0 )
 					{
 						//So a timeout occurred.  Close the connection and cleanup
 						dbglog( "[child] There was a timeout on recieving file chunks from the client.  Terminating the conection.\n" );
 						ackMessage.response = 0;
 						sendMessage( SocketBase, newClientSocket, (ProtocolMessage_t*)&ackMessage );
-						cleanupFileReceive();
+						cleanupFileReceive( fileReceiveContext );
 						keepThisConnectionRunning = 0;
 						goto exit_child;
 					}
@@ -1010,7 +1108,7 @@ static void clientThreadBody()
 					if( message->type == PMT_CANCEL_OPERATION )
 					{
 						dbglog( "[child] Received a cancel notification from the client.  Aborting.\n" );
-						cleanupFileReceive();
+						cleanupFileReceive( fileReceiveContext );
 						break;
 					}
 
@@ -1018,14 +1116,14 @@ static void clientThreadBody()
 					if(  bytesReceived < message->length || message->type != 0x00000011 )
 					{
 						dbglog( "[child] Received an invalid message awaiting a file chunk.  Aborting.\n" );
-						filePutConfirm.filesize = getBytesWritenToFile();
+						filePutConfirm.filesize = getBytesWritenToFile( fileReceiveContext );
 						sendMessage( SocketBase, newClientSocket, (ProtocolMessage_t*)&filePutConfirm );	//Send back what we got until now
-						cleanupFileReceive();
+						cleanupFileReceive( fileReceiveContext );
 						break;
 					}
 
 					ProtocolMessage_FileChunk_t *fileChunkMessage = ( ProtocolMessage_FileChunk_t* )message;
-					chunksRemaining = putNextFileSendChunk( fileChunkMessage );
+					chunksRemaining = putNextFileSendChunk( fileChunkMessage, fileReceiveContext );
 					fileChunkConfMessage.chunkNumber = fileChunkMessage->chunkNumber;
 					sendMessage( SocketBase, newClientSocket, (ProtocolMessage_t*)&fileChunkConfMessage );	//Send an ack back
 					dbglog( "[child] Got file chunk %d.  Chunks remaining: %d\r", fileChunkMessage->chunkNumber, chunksRemaining );
@@ -1033,14 +1131,14 @@ static void clientThreadBody()
 				}while( chunksRemaining );
 
 				//Send the confirmation and cleanup
-				unsigned int bytesWritten = getBytesWritenToFile();
+				unsigned int bytesWritten = getBytesWritenToFile( fileReceiveContext );
 				filePutConfirm.filesize = bytesWritten;
 				sendMessage( SocketBase, newClientSocket, (ProtocolMessage_t*)&filePutConfirm );	//Send back what we got until now
 				dbglog( "\n[child] File receive completed (%u bytes).\n", bytesWritten );
 				
 
 				//We are done
-				cleanupFileReceive();
+				cleanupFileReceive( fileReceiveContext );
 				Delay( 2 );
 				break;
 			}
@@ -1052,7 +1150,7 @@ static void clientThreadBody()
 				//If we are just deleting a file
 				if( deleteMessage->entryType == DET_FILE )
 				{
-					ProtocolMessage_PathDeleted_t *msg = deleteFile( deleteMessage->filePath );
+					ProtocolMessage_PathDeleted_t *msg = deleteFile( deleteMessage->filePath, deleteContext );
 					sendMessage( SocketBase, newClientSocket, (ProtocolMessage_t*)msg );
 					//dbglog( "[child] Delete of %s was %s", deleteMessage->filePath, msg->deleteSucceeded == 0 ? "unsuccessful" : "successful" );
 				}
@@ -1061,50 +1159,50 @@ static void clientThreadBody()
 					ULONG deleteRetryCount = 30;
 					BOOL deleteFailures = FALSE;
 
-					if( !startRecursiveDelete( deleteMessage->filePath ) )
+					if( !startRecursiveDelete( deleteMessage->filePath, deleteContext ) )
 					{
 						dbglog( "[child] Recursive delete started.\n" );
 						ProtocolMessage_PathDeleted_t *msg = NULL;
-						while( ( msg = getNextFileDeleted() ) )
+						while( ( msg = getNextFileDeleted( deleteContext ) ) )
 						{
 							//dbglog( "[child] Deleted %s %s\r", msg->filePath, msg->deleteSucceeded == 0 ? "unsuccessfully" : "successfully" );
 							if( msg->deleteSucceeded == 0 )	deleteFailures = TRUE;
 							sendMessage( SocketBase, newClientSocket, (ProtocolMessage_t*)msg );
 						}
-						endRecursiveDelete();
+						endRecursiveDelete( deleteContext );
 
 						//If there were some failures try again
 						while( deleteFailures == TRUE && deleteRetryCount-- > 0 )
 						{
 							Delay( 10 );
 							deleteFailures = FALSE;
-							if( !startRecursiveDelete( deleteMessage->filePath ) )
+							if( !startRecursiveDelete( deleteMessage->filePath, deleteContext ) )
 							{
 								dbglog( "[child] Had some failures so we are trying again.\n" );
 								ProtocolMessage_PathDeleted_t *msg = NULL;
-								while( ( msg = getNextFileDeleted() ) )
+								while( ( msg = getNextFileDeleted( deleteContext ) ) )
 								{
 									//dbglog( "[child] Deleted %s %s\r", msg->filePath, msg->deleteSucceeded == 0 ? "unsuccessfully" : "successfully" );
 									if( msg->deleteSucceeded == 0 )	deleteFailures = TRUE;
 									sendMessage( SocketBase, newClientSocket, (ProtocolMessage_t*)msg );
 								}
-								endRecursiveDelete();
+								endRecursiveDelete( deleteContext );
 							}else
 							{
-								endRecursiveDelete();
+								endRecursiveDelete( deleteContext );
 								break;
 							}
 						}
 
 						//Now send completion message
-						msg = getRecusiveDeleteCompletedMessage();
+						msg = getRecusiveDeleteCompletedMessage( deleteContext );
 						sendMessage( SocketBase, newClientSocket, (ProtocolMessage_t*)msg );
 						dbglog( "[child] Recursive delete completed.\n" );
 					}else
 					{
-						endRecursiveDelete();
+						endRecursiveDelete( deleteContext );
 						dbglog( "[child] Failed to start recursive delete of %s\n", deleteMessage->filePath );
-						ProtocolMessage_PathDeleted_t *msg = getDeleteError();
+						ProtocolMessage_PathDeleted_t *msg = getDeleteError( deleteContext );
 						sendMessage( SocketBase, newClientSocket, (ProtocolMessage_t*)msg );
 					}
 
@@ -1125,6 +1223,7 @@ static void clientThreadBody()
 				//Perform the rename
 				Rename( (STRPTR)oldName, (STRPTR)newName );
 				dbglog( "[child] Renamed '%s' to '%s'.\n", oldName, newName );
+				break;
 			}
 			case PMT_MKDIR:
 			{
@@ -1170,6 +1269,7 @@ static void clientThreadBody()
 
 				//Send the list
 				sendMessage( SocketBase, newClientSocket, (ProtocolMessage_t*)volumeListMessage );
+				FreeVec( volumeListMessage );
 				break;
 			}
 			case PMT_RUN:
@@ -1180,6 +1280,398 @@ static void clientThreadBody()
 				strncpy( command, runMessage->command, 128 );
 				dbglog( "[child] Received request to run '%s'.\n", command );
 				dbglog( "[child] Got return code %d from the command.\n", (int)returnCode );
+				break;
+			}
+			case PMT_SHELL_EXEC:
+			{
+				dbglog( "[child] Received shell exec request.\n" );
+
+				/* Apply this session's current directory before doing anything */
+				if( cdLock != 0 ) CurrentDir( cdLock );
+
+				ProtocolMessage_ShellExec_t *shellExecMsg = ( ProtocolMessage_ShellExec_t* )message;
+				char shellCommand[ 512 ];
+				strncpy( shellCommand, shellExecMsg->command, sizeof( shellCommand ) - 1 );
+				shellCommand[ sizeof( shellCommand ) - 1 ] = '\0';
+				dbglog( "[child] Shell command: '%s'\n", shellCommand );
+
+				LONG shellReturnCode = 0;
+
+				/* Detect "CD" command (case-insensitive) so we can apply it to this
+				 * task rather than just a transient child shell that SystemTagList spawns. */
+				int isCd = ( ( shellCommand[0]=='c' || shellCommand[0]=='C' ) &&
+				             ( shellCommand[1]=='d' || shellCommand[1]=='D' ) &&
+				             ( shellCommand[2]=='\0' || shellCommand[2]==' ' ) );
+
+				if( isCd )
+				{
+					/* Find start of path argument */
+					const char *cdArg = shellCommand + 2;
+					while( *cdArg == ' ' ) cdArg++;
+
+					if( *cdArg == '\0' )
+					{
+						/* CD with no arg: print the current directory */
+						char cwdBuf[ 256 ];
+						cwdBuf[0] = '\0';
+						GetCurrentDirName( cwdBuf, sizeof(cwdBuf) );
+						LONG cwdLen = strlen( cwdBuf );
+						cwdBuf[ cwdLen++ ] = '\n';
+
+						ProtocolMessage_ShellOutput_t *outMsg = (ProtocolMessage_ShellOutput_t*)message;
+						memcpy( outMsg->output, cwdBuf, cwdLen );
+						outMsg->header.token   = MAGIC_TOKEN;
+						outMsg->header.type    = PMT_SHELL_OUTPUT;
+						outMsg->header.length  = sizeof( ProtocolMessage_ShellOutput_t );
+						outMsg->bytesContained = cwdLen;
+						sendMessage( SocketBase, newClientSocket, (ProtocolMessage_t*)outMsg );
+						shellReturnCode = 0;
+					}
+					else
+					{
+						/* CD to a specific path.
+						 * Tab completion appends '/' to directories; on AmigaOS a trailing
+						 * '/' means "parent of", so "DH0:Work/" locks DH0: not DH0:Work.
+						 * Strip it (but keep a lone '/' intact — that IS "go to parent"). */
+						char cdPath[ 512 ];
+						strncpy( cdPath, cdArg, sizeof(cdPath) - 1 );
+						cdPath[ sizeof(cdPath) - 1 ] = '\0';
+						LONG cdPathLen = strlen( cdPath );
+						if( cdPathLen > 1 && cdPath[ cdPathLen - 1 ] == '/' )
+							cdPath[ cdPathLen - 1 ] = '\0';
+
+						BPTR newLock = Lock( cdPath, ACCESS_READ );
+						if( newLock != 0 )
+						{
+							/* Verify the target is a directory, not a file */
+							struct FileInfoBlock *fib = (struct FileInfoBlock*)AllocVec( sizeof(struct FileInfoBlock), MEMF_CLEAR|MEMF_FAST );
+							int isDir = 0;
+							if( fib != NULL )
+							{
+								if( Examine( newLock, fib ) )
+									isDir = ( fib->fib_DirEntryType > 0 );
+								FreeVec( fib );
+							}
+							if( isDir )
+							{
+								//Make the new lock current BEFORE unlocking the old one,
+								//which is the current directory at this point.
+								CurrentDir( newLock );
+								if( cdLock != 0 ) UnLock( cdLock );
+								cdLock = newLock;
+								shellReturnCode = 0;
+							}
+							else
+							{
+								UnLock( newLock );
+								ProtocolMessage_ShellOutput_t *outMsg = (ProtocolMessage_ShellOutput_t*)message;
+								char errBuf[ 128 ];
+								snprintf( errBuf, sizeof(errBuf), "cd: Not a directory: '%s'\n", cdPath );
+								LONG errLen = strlen( errBuf );
+								memcpy( outMsg->output, errBuf, errLen );
+								outMsg->header.token   = MAGIC_TOKEN;
+								outMsg->header.type    = PMT_SHELL_OUTPUT;
+								outMsg->header.length  = sizeof( ProtocolMessage_ShellOutput_t );
+								outMsg->bytesContained = errLen;
+								sendMessage( SocketBase, newClientSocket, (ProtocolMessage_t*)outMsg );
+								shellReturnCode = 20;
+							}
+						}
+						else
+						{
+							/* Lock failed: path not found */
+							ProtocolMessage_ShellOutput_t *outMsg = (ProtocolMessage_ShellOutput_t*)message;
+							char errBuf[ 128 ];
+							snprintf( errBuf, sizeof(errBuf), "cd: Cannot find '%s'\n", cdPath );
+							LONG errLen = strlen( errBuf );
+							memcpy( outMsg->output, errBuf, errLen );
+							outMsg->header.token   = MAGIC_TOKEN;
+							outMsg->header.type    = PMT_SHELL_OUTPUT;
+							outMsg->header.length  = sizeof( ProtocolMessage_ShellOutput_t );
+							outMsg->bytesContained = errLen;
+							sendMessage( SocketBase, newClientSocket, (ProtocolMessage_t*)outMsg );
+							shellReturnCode = 20;
+						}
+					}
+				}
+				else
+				{
+					/* Implicit directory change: AmigaDOS shell treats any single-token
+					 * input that contains ':' (absolute/volume path), starts with '/'
+					 * (relative-parent path), or ends with '/' (tab-completed directory)
+					 * as a CD if it resolves to a directory. */
+					LONG scLen0   = strlen( shellCommand );
+					int hasColon      = (strchr( shellCommand, ':' ) != NULL);
+					int leadSlash     = (shellCommand[0] == '/');
+					int trailingSlash = (scLen0 > 0 && shellCommand[ scLen0 - 1 ] == '/');
+					int hasSpaces     = (strchr( shellCommand, ' ' ) != NULL);
+					int implicitCd    = !hasSpaces && (hasColon || leadSlash || trailingSlash);
+
+					if( implicitCd )
+					{
+						/* Same trailing-slash fix as for explicit cd above. */
+						LONG scLen = strlen( shellCommand );
+						if( scLen > 1 && shellCommand[ scLen - 1 ] == '/' )
+							shellCommand[ scLen - 1 ] = '\0';
+
+						BPTR tryLock = Lock( shellCommand, ACCESS_READ );
+						if( tryLock != 0 )
+						{
+							struct FileInfoBlock *fib = (struct FileInfoBlock*)AllocVec( sizeof(struct FileInfoBlock), MEMF_CLEAR|MEMF_FAST );
+							int isDir = 0;
+							if( fib != NULL )
+							{
+								if( Examine( tryLock, fib ) )
+									isDir = ( fib->fib_DirEntryType > 0 );
+								FreeVec( fib );
+							}
+							if( isDir )
+							{
+								CurrentDir( tryLock );		//Before unlocking the current one
+								if( cdLock != 0 ) UnLock( cdLock );
+								cdLock = tryLock;
+								shellReturnCode = 0;
+							}
+							else
+							{
+								UnLock( tryLock );
+								implicitCd = 0; /* it's a file, not a dir */
+							}
+						}
+						else
+						{
+							implicitCd = 0; /* path not found */
+						}
+					}
+
+					if( !implicitCd )
+					{
+						/* Regular command: run via SystemTagList in the current directory.
+						 * Reuse the heap-allocated message buffer for output so we never
+						 * touch the 16 KB thread stack with a 32 KB struct. */
+						char tmpFile[ 64 ];
+						snprintf( tmpFile, sizeof( tmpFile ), "RAM:ash_%d.tmp", newPort );
+
+						BPTR outFH = Open( tmpFile, MODE_NEWFILE );
+						BPTR nilFH = Open( "NIL:", MODE_OLDFILE );
+
+						if( outFH != 0 )
+						{
+							struct TagItem sysTags[] = {
+								{ SYS_Input,    (ULONG)nilFH  },
+								{ SYS_Output,   (ULONG)outFH  },
+								{ SYS_Asynch,   FALSE         },
+								{ NP_StackSize, 65536         },
+								{ TAG_DONE,     0             }
+							};
+
+							//Run the command at priority 0, like a normal Shell.  This thread
+							//runs at 8, above the TCP/IP stack, and the command process gets
+							//the caller's priority: a busy command (List ALL) starved the stack
+							//and stalled every connection.  NP_Priority in sysTags does not
+							//help: ApolloOS's SystemTagList puts the caller's priority in front
+							//of our tags and CreateNewProc takes the first one it finds
+							//(rom/dos/systemtaglist.c, createnewproc.c).  So lower this thread
+							//while it waits for the command; NP_StackSize does get through.
+							struct Task *thisTask = FindTask( NULL );
+							BYTE threadPriority = SetTaskPri( thisTask, 0 );
+							shellReturnCode = SystemTagList( shellCommand, sysTags );
+							SetTaskPri( thisTask, threadPriority );
+							Close( outFH );
+						}
+						if( nilFH != 0 ) { Close( nilFH ); }
+
+						dbglog( "[child] Shell command returned %d\n", (int)shellReturnCode );
+
+						BPTR readFH = Open( tmpFile, MODE_OLDFILE );
+						if( readFH != 0 )
+						{
+							ProtocolMessage_ShellOutput_t *outputMsg = (ProtocolMessage_ShellOutput_t*)message;
+							LONG chunkRead = 0;
+							do
+							{
+								chunkRead = Read( readFH, outputMsg->output, FILE_CHUNK_SIZE );
+								if( chunkRead > 0 )
+								{
+									outputMsg->header.token   = MAGIC_TOKEN;
+									outputMsg->header.type    = PMT_SHELL_OUTPUT;
+									outputMsg->header.length  = sizeof( ProtocolMessage_ShellOutput_t );
+									outputMsg->bytesContained = chunkRead;
+									sendMessage( SocketBase, newClientSocket, (ProtocolMessage_t*)outputMsg );
+								}
+							} while( chunkRead == FILE_CHUNK_SIZE );
+							Close( readFH );
+						}
+						DeleteFile( tmpFile );
+					}
+				}
+
+				/* Send PMT_SHELL_DONE with return code and current directory. */
+				char currentDirName[ 256 ];
+				currentDirName[0] = '\0';
+				GetCurrentDirName( currentDirName, sizeof(currentDirName) );
+
+				ProtocolMessage_ShellDone_t *doneMsg = (ProtocolMessage_ShellDone_t*)message;
+				doneMsg->header.token  = MAGIC_TOKEN;
+				doneMsg->header.type   = PMT_SHELL_DONE;
+				doneMsg->header.length = sizeof( ProtocolMessage_ShellDone_t );
+				doneMsg->returnCode    = (int)shellReturnCode;
+				strncpy( doneMsg->currentDir, currentDirName, sizeof(doneMsg->currentDir) - 1 );
+				doneMsg->currentDir[ sizeof(doneMsg->currentDir) - 1 ] = '\0';
+				sendMessage( SocketBase, newClientSocket, (ProtocolMessage_t*)doneMsg );
+				break;
+			}
+			case PMT_SHELL_COMPLETE_REQ:
+			{
+				/* Apply session current directory so relative paths resolve correctly */
+				if( cdLock != 0 ) CurrentDir( cdLock );
+
+				ProtocolMessage_ShellCompleteReq_t *reqMsg = (ProtocolMessage_ShellCompleteReq_t*)message;
+				char partial[ 512 ];
+				strncpy( partial, reqMsg->partial, sizeof(partial) - 1 );
+				partial[ sizeof(partial) - 1 ] = '\0';
+				dbglog( "[child] Complete request for '%s'\n", partial );
+
+				/* Split partial into directory part and name prefix at the last : or / */
+				char dirPath[ 512 ];
+				char namePrefix[ 256 ];
+				const char *lastSep = NULL;
+				const char *pp = partial;
+				while( *pp ) { if( *pp == ':' || *pp == '/' ) lastSep = pp; pp++; }
+
+				if( lastSep )
+				{
+					int dlen = (int)(lastSep - partial) + 1;
+					strncpy( dirPath, partial, dlen );
+					dirPath[ dlen ] = '\0';
+					strncpy( namePrefix, lastSep + 1, sizeof(namePrefix) - 1 );
+					namePrefix[ sizeof(namePrefix) - 1 ] = '\0';
+				}
+				else
+				{
+					dirPath[0] = '\0';
+					strncpy( namePrefix, partial, sizeof(namePrefix) - 1 );
+					namePrefix[ sizeof(namePrefix) - 1 ] = '\0';
+				}
+
+				/* Lock the target directory */
+				BPTR scanLock;
+				if( dirPath[0] != '\0' )
+				{
+					scanLock = Lock( dirPath, ACCESS_READ );
+				}
+				else
+				{
+					/* No dir prefix: scan the current directory */
+					struct Process *proc = (struct Process*)FindTask( NULL );
+					scanLock = (proc->pr_CurrentDir != 0) ? DupLock( proc->pr_CurrentDir ) : 0;
+				}
+
+				/* Build response into the shared heap buffer.
+				 * Fixed header = sizeof(ProtocolMessage_t) + sizeof(unsigned int) = 16 bytes.
+				 * Everything after that is the packed null-terminated entries. */
+				ProtocolMessage_ShellCompleteRsp_t *rspMsg = (ProtocolMessage_ShellCompleteRsp_t*)message;
+				unsigned int entryCount = 0;
+				char *entriesBuf = rspMsg->entries;
+				int entriesCapacity = MAX_MESSAGE_LENGTH - 16 - 1;
+
+				LONG prefixLen = strlen( namePrefix );
+
+				if( scanLock != 0 )
+				{
+					struct FileInfoBlock *fib = (struct FileInfoBlock*)AllocVec( sizeof(struct FileInfoBlock), MEMF_CLEAR|MEMF_FAST );
+					if( fib != NULL )
+					{
+						if( Examine( scanLock, fib ) )
+						{
+							while( ExNext( scanLock, fib ) )
+							{
+								/* Case-insensitive prefix match */
+								int match = 1;
+								int ci;
+								for( ci = 0; ci < prefixLen; ci++ )
+								{
+									char a = fib->fib_FileName[ci];
+									char b = namePrefix[ci];
+									if( a >= 'A' && a <= 'Z' ) a += 32;
+									if( b >= 'A' && b <= 'Z' ) b += 32;
+									if( a != b ) { match = 0; break; }
+								}
+								if( !match ) continue;
+								if( fib->fib_FileName[0] == '\0' ) continue;
+
+								/* Build full completion string: dirPath + name [+ "/" if dir] */
+								char completion[ 512 ];
+								int clen = snprintf( completion, sizeof(completion), "%s%s%s",
+									dirPath,
+									fib->fib_FileName,
+									(fib->fib_DirEntryType > 0) ? "/" : "" );
+
+								if( clen > 0 && clen < entriesCapacity )
+								{
+									memcpy( entriesBuf, completion, clen + 1 );
+									entriesBuf += clen + 1;
+									entriesCapacity -= clen + 1;
+									entryCount++;
+								}
+							}
+						}
+						FreeVec( fib );
+					}
+					UnLock( scanLock );
+				}
+
+				/* When no directory separator is present the user may be typing a
+				 * volume/assign/device name.  Scan the DosList and emit any matches
+				 * as "Name:" completions alongside the directory entries above. */
+				if( dirPath[0] == '\0' )
+				{
+					ULONG dosFlags = LDF_VOLUMES | LDF_ASSIGNS | LDF_DEVICES;
+					struct DosList *dl = LockDosList( dosFlags | LDF_READ );
+					while( dl != NULL )
+					{
+						LONG dolNameLen = AROS_BSTR_strlen( dl->dol_Name );
+						if( dolNameLen > 0 && dolNameLen < 128 )
+						{
+							char *dolNameStr = (char*)AROS_BSTR_ADDR( dl->dol_Name );
+
+							int match = 1;
+							int ci;
+							for( ci = 0; ci < prefixLen; ci++ )
+							{
+								if( ci >= dolNameLen ) { match = 0; break; }
+								char a = dolNameStr[ci];
+								char b = namePrefix[ci];
+								if( a >= 'A' && a <= 'Z' ) a += 32;
+								if( b >= 'A' && b <= 'Z' ) b += 32;
+								if( a != b ) { match = 0; break; }
+							}
+
+							if( match )
+							{
+								char completion[130];
+								int clen = snprintf( completion, sizeof(completion),
+								                     "%.*s:", (int)dolNameLen, dolNameStr );
+								if( clen > 0 && clen < entriesCapacity )
+								{
+									memcpy( entriesBuf, completion, clen + 1 );
+									entriesBuf    += clen + 1;
+									entriesCapacity -= clen + 1;
+									entryCount++;
+								}
+							}
+						}
+						dl = NextDosEntry( dl, dosFlags );
+					}
+					UnLockDosList( dosFlags | LDF_READ );
+				}
+
+				int entriesSize = (int)(entriesBuf - rspMsg->entries);
+				rspMsg->header.token  = MAGIC_TOKEN;
+				rspMsg->header.type   = PMT_SHELL_COMPLETE_RSP;
+				rspMsg->header.length = 16 + entriesSize;
+				rspMsg->entryCount    = entryCount;
+				sendMessage( SocketBase, newClientSocket, (ProtocolMessage_t*)rspMsg );
 				break;
 			}
 			case PMT_REBOOT:
@@ -1214,8 +1706,10 @@ exit_child: ;
 		sendMessage( SocketBase, newClientSocket, (ProtocolMessage_t*)&disconnectMessage );
 	}
 
-	//Free the file send context
+	//Free the file transfer and delete contexts
 	freeFileSendContext( fileSendContext );
+	freeFileReceiveContext( fileReceiveContext );
+	freeDeleteContext( deleteContext );
 
 	//Remove this client from the list
 	dbglog( "[client] Locking the client list.\n" );
@@ -1228,6 +1722,11 @@ exit_child: ;
 	//Close our message port.  We need to clear it out first though.
 	dbglog( "[child] Deleting message port.\n" );
 	DeleteMsgPort( replyPort );
+
+	//Give DOS its own current directory back first (it unlocks that one when the
+	//process ends), then release the lock this shell session was using.
+	CurrentDir( originalDir );
+	if( cdLock != 0 ) { UnLock( cdLock ); cdLock = 0; }
 
 	//Free our messagebuffer
 	dbglog( "[child] Freeing message buffer.\n" );

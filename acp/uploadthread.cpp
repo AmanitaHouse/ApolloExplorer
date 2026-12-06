@@ -98,9 +98,6 @@ void UploadThread::run()
 
         while( m_CurrentChunk < m_FileChunks && m_JobType == JT_UPLOAD )
         {
-            QThread::yieldCurrentThread();
-            QThread::msleep( 5 );
-
             RELOCK;
             //Check again that an interruption isn't requested
             if( this->isInterruptionRequested() )
@@ -160,6 +157,14 @@ void UploadThread::run()
             }else
             {
                 UNLOCK;
+
+                //The in-flight window is full - only now is it worth yielding/sleeping,
+                //since we're genuinely waiting on acks rather than free to send more.
+                //Sleeping unconditionally on every iteration (as this used to do) capped
+                //submission at 1 chunk / 5ms regardless of window state, i.e. ~6.4MB/s
+                //for 32KB chunks, well below what the link can do.
+                QThread::yieldCurrentThread();
+                QThread::msleep( 5 );
             }
 
 
@@ -259,8 +264,7 @@ void UploadThread::onStartFileSlot( QString localFilePath, QString remoteFilePat
         m_LocalFile.close();
     }
     m_LocalFile.setFileName( m_LocalFilePath );
-    m_LocalFile.open( QFile::ReadOnly );
-    if( !m_LocalFile.isOpen() )
+    if( !m_LocalFile.open( QFile::ReadOnly ) || !m_LocalFile.isOpen() )
     {
         DBGLOG << "Unable to open local file: " << m_LocalFile.errorString();
         emit abortedSignal( m_LocalFile.errorString() );

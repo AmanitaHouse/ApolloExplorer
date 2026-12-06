@@ -6,7 +6,7 @@ PWD = $(shell pwd)
 DIR = $(notdir $(shell pwd))
 APOLLO_V4_HOST = "${AMIGAHOST}:Ram Disk/"
 
-PREFIX 	= $(PWD)/../../ApolloCrossDev/Compilers/GCC-6.50-Patched
+PREFIX = $(HOME)/ApolloCrossDev/Compilers/GCC-6.50-Dev
 TARGET 	= m68k-amigaos
 
 C_COMPILER	= $(PREFIX)/bin/m68k-amigaos-gcc

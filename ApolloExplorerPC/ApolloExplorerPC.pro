@@ -6,6 +6,22 @@ TARGET=ApolloExplorer
 
 win32:RC_ICONS += icons/FirebirdHW.ico
 
+# macOS bundle version (CFBundleShortVersionString/CFBundleVersion), taken from
+# VERSION_MAJOR/MINOR/REVISION in protocolTypes.h so it never goes stale here.
+macx {
+    AE_PROTOCOL_LINES = $$cat($$PWD/../protocolTypes.h, lines)
+    for(line, AE_PROTOCOL_LINES) {
+        contains(line, "^$${LITERAL_HASH}define VERSION_MAJOR .*"): AE_MAJOR = $$section(line, " ", 2, 2)
+        contains(line, "^$${LITERAL_HASH}define VERSION_MINOR .*"): AE_MINOR = $$section(line, " ", 2, 2)
+        contains(line, "^$${LITERAL_HASH}define VERSION_REVISION .*"): AE_REVISION = $$section(line, " ", 2, 2)
+    }
+    isEmpty(AE_MAJOR)|isEmpty(AE_MINOR)|isEmpty(AE_REVISION): error("Could not read the version from protocolTypes.h")
+    VERSION = $${AE_MAJOR}.$${AE_MINOR}.$${AE_REVISION}
+    QMAKE_INFO_PLIST = $$PWD/Info.plist
+    # Copied to Contents/Resources and named in CFBundleIconFile
+    ICON = icons/ApolloExplorer.icns
+}
+
 CONFIG += c++17
 QMAKE_CXXFLAGS_DEBUG += -O0
 
@@ -17,7 +33,7 @@ QMAKE_CXXFLAGS_DEBUG += -O0
 # Run windeployqt for both debug\ and release\ outputs when each .exe exists. With the
 # Debug kit, qmake only embeds the debug deploy if we gate on CONFIG; then Release
 # never gets DLLs until a Release link happens. Deploying whichever exe exists fixes that.
-win32:equals(QMAKE_HOST.os, Windows) {
+win32:!static:equals(QMAKE_HOST.os, Windows) {
     WINDEPLOYQT = $$shell_path($$[QT_INSTALL_BINS]/windeployqt.exe)
 
     CONFIG(debug, debug|release): DEPLOY_EXE = $$shell_path($$OUT_PWD/debug/$${TARGET}.exe)
@@ -40,6 +56,7 @@ SOURCES += \
     amigahost.cpp \
     deletionthread.cpp \
     devicediscovery.cpp \
+    dialogaddhost.cpp \
     dialogconsole.cpp \
     dialogdelete.cpp \
     dialogdownloadfile.cpp \
@@ -75,6 +92,7 @@ HEADERS += \
     amigahost.h \
     deletionthread.h \
     devicediscovery.h \
+    dialogaddhost.h \
     dialogconsole.h \
     dialogdelete.h \
     dialogdownloadfile.h \
@@ -101,6 +119,7 @@ HEADERS += \
 
 FORMS += \
     aboutdialog.ui \
+    dialogaddhost.ui \
     dialogconsole.ui \
     dialogdelete.ui \
     dialogdownloadfile.ui \

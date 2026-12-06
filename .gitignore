@@ -18,6 +18,12 @@ ApolloExplorer-macOS
 ApolloExplorer-Linux
 ApolloExplorer-Amiga
 ApolloExplorer-macOS.dmg
+.claude
+
+# Test run logs
+tests/results/
+
+# ATestFramework consumer testing (atest/)
 atest/.venv/
 atest/.venv-*/
 atest/.atestframework/
@@ -29,4 +35,3 @@ atest/**/__pycache__/
 atest/**/*.egg-info/
 # Keep sanitised review pack and build artefacts for PR review
 # atest/evidence/review/ and atest/artifacts/ are tracked
-

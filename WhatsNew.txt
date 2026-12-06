@@ -1,0 +1,93 @@
+IMPORTANT:Make sure you update the server binary on your Amiga BEFORE you use the new client.   All sorts of a interesting things might happen if you don't.
+
+Updates in Version 1.4.5
+Change for the Amiga server
+ - The server no longer limits its TCP segments to 1400 bytes.  That limit was a workaround for the V4 network driver, which could not send full-size network packets.  v4net.device 3.1 fixes this in the driver, so use v4net.device 3.1 or later on a V4.  With an older v4net.device, set MTU=1498 in ENVARC:SANA2/v4net.config (or mtu=1498 in DEVS:NetInterfaces/V4Net on AmigaOS), otherwise ash output and downloads stall again.
+
+Updates in Version 1.4.4
+Bug fixes for the Amiga server
+ - ash output, downloads and larger directory listings no longer stall on a V4 that cannot send full-size network packets.  The server now keeps its TCP segments at 1400 bytes (was 1460).
+ - A client that disconnects in the middle of a message no longer makes its server thread spin forever at priority 8, which could freeze the network or the whole Amiga.
+ - A message header that arrives in pieces no longer drops the connection.
+ - A client thread ends as soon as its client disconnects, instead of about 60 s later.  Scripts that call acp or ash once per file no longer pile up threads and memory.
+ - A thread whose client stops reading or sending gives up after 10 s (receiving) or 30 s (sending) instead of blocking forever.
+ - ash commands run at priority 0 with a 64 KB stack.  They used to run at priority 8, above the TCP/IP stack, so a busy command stalled every connection.
+ - Ending an ash session after a cd no longer unlocks the same directory lock twice.
+
+Updates in Version 1.4.2
+Bug fixes for the Amiga server
+ - Fixed the "Memory header not located" alert (Task AEClientThread) under load, such as uploading many files or a recursive acp download.  Several clients connected at the same time shared the buffers and file handles of directory listings, volume lists, uploads and deletes; each connection now has its own.
+ - A client that did not reconnect in time made the server free memory it never allocated.
+ - Directory listings no longer write past the end of their buffer when files are added to the directory while it is being listed, and very large directories no longer overflow.
+ - Volume names longer than 83 characters no longer corrupt the volume list.
+ - An upload to a full or write-protected disk no longer hangs the connection.
+ - Renaming a file no longer also attempts to create a directory.
+
+Bug fixes for "acp"
+ - acp now exits with 0 on success, 1 when a transfer or listing fails and 2 on wrong usage.  It used to exit with 0 even after an error.
+ - host:VOLUME:path is accepted next to host:VOLUME/path.  A second ':' used to be dropped silently, so host:BOOT:S meant the root of BOOT:.
+ - acp -d reports a path that doesn't exist or a lost connection as an error instead of waiting forever.
+ - Downloading a file that doesn't exist is an error; an empty directory or a wildcard without matches is not.
+
+Bug fixes for "ash"
+ - ash no longer hangs when the server rejects a command or the connection drops.  It reports the server's reason and exits with code 125.
+ - New option -t/--timeout <seconds>: give up on a command that does not complete in time (exit code 124).
+ - Arguments after the host are always passed to the Amiga command, even when they start with '-'.
+ - Server: fixed a FreeVec() on an interior pointer at the end of every download connection ("Memory header not located" alert, corrupted memory list).
+ - The server no longer blocks on DOS requesters such as "Please insert volume": a missing volume now returns an error to acp/ash/GUI.
+ - The Amiga server now reports its real version (1.4.1) to clients; it reported 1.3.0 before.  $VER strings include the build date.
+
+Updates in Version 1.4
+This version contains some cool new features and code clean-ups
+ - New util "ash".  This is a remote shell utility, similar in feel to SSH (but there isn't any encryption).
+ - Code has has some clean ups.
+
+Special Thanks
+Thanks to youenchene for several contributions to the code base and CI pipelines.  Your help is greatly appreciated!
+
+ASH Command Line Utility
+This is the newest in the line of command line utilities for interacting with your Amiga from your PC.  If you are familiar with the SSH utility of LInux/MacOS then this will be similar experience.  This emulates Amiga shell, connecting you from your PC's command line to the Amiga.
+ash [options] host command
+
+Usage:
+  ash -l                     List available Amiga hosts
+  ash <host> <command>       Execute a single command and print output
+  ash <host>                 Interactive shell: type commands, Ctrl+D to quit
+
+Options:
+  -h, --help        Displays help on commandline options.
+  --help-all        Displays help, including generic Qt options.
+  -v, --version     Displays version information.
+  -l, --list-hosts  List all available Amiga hosts
+
+Arguments:
+  host              Amiga hostname or IP address
+  command           Command to execute (optional; interactive if omitted)
+
+
+ACP Command Line Utility
+If you are a command line junky, automation enthusiast or simply someone who feels "cooler" typing with the keyboard rather than clicking with the mouse, the new command line tool should be right up your ally.  This tool works similar to the Linux/Unix command "scp" and allows you to copy files or entire directories to and from your Amiga.  This is super useful if you want to script backups or want to include this as part of your software build process.  This is currently only supported on Linux and Mac because I failed to compile the Qt framework for static linking on Windows.  In the next release this should be hopefully resolved.
+
+Usage: acp [options] source destination
+acp file transfer utility
+
+Options:
+  -h, --help            Displays help on commandline options.
+  --help-all            Displays help including Qt specific options.
+  -v, --version         Displays version information.
+  -l, --list-hosts      List all hosts
+  -d, --list-directory  List all contents in a given path
+  -r, --recursive       Copy recursively
+
+Arguments:
+  source                From where to copy
+  destination           To where to copy
+
+Know Bugs
+This release comes with a couple of known issues which will be resolved in future releases:
+- Running the list-host mode in acp while the ApolloExplore GUI is running will fail.  All other operations should work.
+- Downloading/Uploading from both acp and the ApolloExplore GUI doesn't always work.  Best to avoid until I have done some restructuring on the server side
+- Others?
+
+Support
+As always, you can get support from the Apollo Team Discord server.   Message myself "ronybeck" if I am online and I will try my best to help you out!

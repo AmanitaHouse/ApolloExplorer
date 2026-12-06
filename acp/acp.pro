@@ -13,7 +13,7 @@ QMAKE_CXXFLAGS_DEBUG += -O0
 # Run windeployqt for both debug\ and release\ outputs when each .exe exists. With the
 # Debug kit, qmake only embeds the debug deploy if we gate on CONFIG; then Release
 # never gets DLLs until a Release link happens. Deploying whichever exe exists fixes that.
-win32:equals(QMAKE_HOST.os, Windows) {
+win32:!static:equals(QMAKE_HOST.os, Windows) {
     WINDEPLOYQT = $$shell_path($$[QT_INSTALL_BINS]/windeployqt.exe)
 
     CONFIG(debug, debug|release): DEPLOY_EXE = $$shell_path($$OUT_PWD/debug/$${TARGET}.exe)
@@ -42,6 +42,15 @@ SOURCES += \
         messagepool.cpp \
         protocolhandler.cpp \
         uploadthread.cpp
+
+# macOS: acp/ash are plain executables (no bundled Qt), so look for the Qt frameworks
+# in the standard Homebrew locations (Apple Silicon, then Intel). Removes the need for
+# users to run install_name_tool -add_rpath + re-sign after installing.
+macx {
+    for(dir, $$list(/opt/homebrew/lib /usr/local/lib)) {
+        !equals(dir, $$[QT_INSTALL_LIBS]): QMAKE_RPATHDIR += $$dir
+    }
+}
 
 # Default rules for deployment.
 qnx: target.path = /tmp/$${TARGET}/bin
