@@ -19,7 +19,9 @@ failure, timeout, exception and cancellation. PASS additionally requires
 verified process termination and release of the session-owned endpoint.
 
 Never contacts physical ApolloOS, never calls unrestricted EXEC, and never
-writes to any sibling disposition store.
+writes to any sibling disposition store. Each invocation writes its summary to
+a new directory under ``evidence/adoption/runs/``; earlier summaries (including
+the failed run ``289d6efd``) are never rewritten.
 """
 
 from __future__ import annotations
@@ -37,7 +39,7 @@ from typing import Any
 ATEST_ROOT = Path(__file__).resolve().parents[1]
 ADOPTION_DIR = ATEST_ROOT / "evidence" / "adoption"
 ARTEFACT_ROOT = ADOPTION_DIR / "artefacts"
-SUMMARY_PATH = ADOPTION_DIR / "AE_LIFECYCLE_ADOPTION_RUN.json"
+SUMMARY_NAME = "AE_LIFECYCLE_ADOPTION_RUN.json"
 
 PINNED_FRAMEWORK_COMMIT = "ca8af2bce136e87da349f251e19831380a0cd726"
 PINNED_FRAMEWORK_REPO_PREFIX = "https://github.com/AmanitaHouse/ATestFramework"
@@ -57,6 +59,8 @@ REQUIRED_DOMAINS = (
 if str(ATEST_ROOT) not in sys.path:
     sys.path.insert(0, str(ATEST_ROOT))
 
+from evidence_output import new_output_dir, write_once_json  # noqa: E402
+
 
 def _utc_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -75,10 +79,13 @@ def _port_open(port: int) -> bool:
         return False
 
 
-def _write_summary(report: dict[str, Any]) -> None:
-    ADOPTION_DIR.mkdir(parents=True, exist_ok=True)
-    SUMMARY_PATH.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+def _write_summary(report: dict[str, Any]) -> Path:
+    """Each invocation writes a new run directory; earlier summaries are never rewritten."""
+    path = write_once_json(new_output_dir(ADOPTION_DIR / "runs", "ae-lifecycle") / SUMMARY_NAME,
+                           report)
     print(json.dumps(report, indent=2))
+    print(f"summary: {path}")
+    return path
 
 
 def _blocked(report: dict[str, Any], reason: str, **extra: Any) -> int:

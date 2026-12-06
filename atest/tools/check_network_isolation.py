@@ -10,7 +10,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ATEST = Path(__file__).resolve().parents[1]
-EVIDENCE = ATEST / "evidence" / "adoption"
+sys.path.insert(0, str(ATEST))
+
+from evidence_output import diagnostics_dir, write_diagnostic_json  # noqa: E402
+
 AE_PORTS = (30301, 30302)
 
 
@@ -45,7 +48,7 @@ def listeners_on(port: int) -> list[dict]:
 
 
 def main() -> int:
-    EVIDENCE.mkdir(parents=True, exist_ok=True)
+    out_dir = diagnostics_dir("network_isolation")
     port_reports = {str(p): listeners_on(p) for p in AE_PORTS}
 
     non_loopback_open = []
@@ -70,9 +73,7 @@ def main() -> int:
     else:
         rc = 0
 
-    (EVIDENCE / "network_isolation.json").write_text(
-        json.dumps(report, indent=2) + "\n", encoding="utf-8"
-    )
+    write_diagnostic_json(out_dir, "network_isolation.json", report)
     print(json.dumps(report, indent=2))
     return rc
 

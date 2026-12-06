@@ -10,7 +10,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ATEST = Path(__file__).resolve().parents[1]
-EVIDENCE = ATEST / "evidence" / "adoption"
+sys.path.insert(0, str(ATEST))
+
+from evidence_output import diagnostics_dir, write_diagnostic_json  # noqa: E402
 
 # AmiGent shell-route daemon on disposable WinUAE (published consumer pattern)
 AMIGENT_HOST = "127.0.0.1"
@@ -34,7 +36,7 @@ def probe(host: str, port: int, timeout: float = 1.0) -> dict:
 
 
 def main() -> int:
-    EVIDENCE.mkdir(parents=True, exist_ok=True)
+    out_dir = diagnostics_dir("tcp_prereqs")
     amigent = probe(AMIGENT_HOST, AMIGENT_PORT)
     ae_listen = probe(AMIGENT_HOST, AE_LISTEN_PORT)
     # Broadcast is UDP; TCP probe expected closed — record for isolation baseline.
@@ -72,8 +74,7 @@ def main() -> int:
         report["status"] = "ready_for_session_start"
         rc = 0
 
-    out = EVIDENCE / "tcp_prereqs.json"
-    out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    write_diagnostic_json(out_dir, "tcp_prereqs.json", report)
     print(json.dumps(report, indent=2))
     return rc
 

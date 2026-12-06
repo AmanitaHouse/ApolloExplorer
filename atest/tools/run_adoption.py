@@ -12,8 +12,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ATEST = Path(__file__).resolve().parents[1]
-EVIDENCE = ATEST / "evidence" / "adoption"
 VENV = ATEST / ".venv"
+sys.path.insert(0, str(ATEST))
+
+from evidence_output import (  # noqa: E402
+    DIAGNOSTICS_DIR_ENV,
+    DIAGNOSTICS_ROOT,
+    new_output_dir,
+    write_diagnostic_json,
+)
 PACKAGE_SPEC = (
     "git+https://github.com/AmanitaHouse/ATestFramework.git@ca8af2bce136e87da349f251e19831380a0cd726"
 )
@@ -41,7 +48,9 @@ def run(cmd: list[str], **kwargs) -> subprocess.CompletedProcess:
 
 
 def main() -> int:
-    EVIDENCE.mkdir(parents=True, exist_ok=True)
+    out_dir = new_output_dir(DIAGNOSTICS_ROOT, "adoption")
+    # Child diagnostics write into this run's directory, never into historical evidence.
+    os.environ[DIAGNOSTICS_DIR_ENV] = str(out_dir)
     summary: dict = {
         "generated_at": _utc_now(),
         "consumer": "ApolloExplorer/atest",
@@ -62,7 +71,7 @@ def main() -> int:
     }
     if inst.returncode != 0:
         summary["status"] = "install_failed"
-        _write_summary(summary)
+        _write_summary(out_dir, summary)
         print(inst.stdout)
         print(inst.stderr, file=sys.stderr)
         return 1
@@ -155,7 +164,7 @@ def main() -> int:
         if install_ok and sim_ok and proto_ok
         else "adoption_incomplete"
     )
-    _write_summary(summary)
+    _write_summary(out_dir, summary)
     # Canonical roll-up (includes artefact bodies + sim run ids).
     roll = run([str(_py()), str(ATEST / "tools" / "write_adoption_summary.py")])
     summary["steps"]["write_adoption_summary"] = {
@@ -166,10 +175,8 @@ def main() -> int:
     return 0 if summary["status"] == "adoption_complete_with_findings" else 1
 
 
-def _write_summary(summary: dict) -> None:
-    (EVIDENCE / "ADOPTION_RUN_ORCHESTRATION.json").write_text(
-        json.dumps(summary, indent=2) + "\n", encoding="utf-8"
-    )
+def _write_summary(out_dir: Path, summary: dict) -> None:
+    write_diagnostic_json(out_dir, "ADOPTION_RUN_ORCHESTRATION.json", summary)
 
 
 if __name__ == "__main__":

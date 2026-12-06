@@ -20,8 +20,8 @@ sys.path.insert(0, str(ATEST))
 from protocol.client import ApolloExplorerClient  # noqa: E402
 from protocol.constants import DET_FILE, DET_USERDIR, PMT_CLOSING  # noqa: E402
 from protocol.mock_server import MockApolloExplorerServer  # noqa: E402
+from evidence_output import diagnostics_dir, write_diagnostic_json  # noqa: E402
 
-EVIDENCE = ATEST / "evidence" / "adoption"
 FIXTURE = json.loads(
     (ATEST / "fixtures" / "ram_dir_fixture.json").read_text(encoding="utf-8")
 )
@@ -40,7 +40,7 @@ def port_open(port: int) -> bool:
 
 
 def main() -> int:
-    EVIDENCE.mkdir(parents=True, exist_ok=True)
+    out_dir = diagnostics_dir("host_protocol_rehearsal")
     fixture_path = FIXTURE["path"]
     names = [
         (e["filename"], e["type_code"], e["size"])
@@ -84,9 +84,7 @@ def main() -> int:
                 report["status"] = "dir_fixture_mismatch"
                 report["expected_names"] = expected
                 report["got_names"] = got_names
-                (EVIDENCE / "host_protocol_rehearsal.json").write_text(
-                    json.dumps(report, indent=2) + "\n", encoding="utf-8"
-                )
+                write_diagnostic_json(out_dir, "host_protocol_rehearsal.json", report)
                 print(json.dumps(report, indent=2))
                 return 1
 
@@ -127,9 +125,7 @@ def main() -> int:
         and report.get("listen_port_reclaimed")
     )
     report["status"] = "pass" if ok else "fail"
-    (EVIDENCE / "host_protocol_rehearsal.json").write_text(
-        json.dumps(report, indent=2) + "\n", encoding="utf-8"
-    )
+    write_diagnostic_json(out_dir, "host_protocol_rehearsal.json", report)
     print(json.dumps(report, indent=2))
     return 0 if ok else 1
 

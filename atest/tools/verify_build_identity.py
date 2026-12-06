@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Build ApolloExplorerSrv (when CrossDev is present) and record SHA-256 identity."""
+"""Build ApolloExplorerSrv (when CrossDev is present) and record SHA-256 identity.
+
+Diagnostic only: the report, the staged binary and its SHA-256 are written to a
+new directory under ``evidence/diagnostics/``. The tested binaries in
+``artifacts/`` and the review evidence are never rewritten; promoting a new
+build into ``artifacts/`` is a separate, reviewed change.
+"""
 
 from __future__ import annotations
 
@@ -14,9 +20,15 @@ from pathlib import Path
 ATEST = Path(__file__).resolve().parents[1]
 AE_ROOT = ATEST.parent
 AMIGA = AE_ROOT / "Amiga"
-EVIDENCE = ATEST / "evidence" / "adoption"
-ARTIFACTS = ATEST / "artifacts"
 BINARY_NAME = "ApolloExplorerSrv"
+sys.path.insert(0, str(ATEST))
+
+from evidence_output import (  # noqa: E402
+    diagnostics_dir,
+    write_diagnostic_json,
+    write_once_bytes,
+    write_once_text,
+)
 
 
 def _utc_now() -> str:
@@ -57,8 +69,7 @@ def sha256_file(path: Path) -> str:
 
 
 def main() -> int:
-    EVIDENCE.mkdir(parents=True, exist_ok=True)
-    ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    out_dir = diagnostics_dir("build_identity")
     report: dict = {
         "generated_at": _utc_now(),
         "binary_name": BINARY_NAME,
@@ -81,8 +92,7 @@ def main() -> int:
                 "candidates_checked": [str(p) for p in _candidate_crossdev_prefixes()],
             }
         )
-        out = EVIDENCE / "build_identity.json"
-        out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        write_diagnostic_json(out_dir, "build_identity.json", report)
         print(json.dumps(report, indent=2))
         return 2
 
@@ -153,9 +163,7 @@ def main() -> int:
                 "detail": str(exc),
             }
         )
-        (EVIDENCE / "build_identity.json").write_text(
-            json.dumps(report, indent=2) + "\n", encoding="utf-8"
-        )
+        write_diagnostic_json(out_dir, "build_identity.json", report)
         print(json.dumps(report, indent=2))
         return 2
 
@@ -167,16 +175,13 @@ def main() -> int:
     binary = AMIGA / BINARY_NAME
     if proc.returncode != 0 or not binary.is_file():
         report["status"] = "build_failed"
-        (EVIDENCE / "build_identity.json").write_text(
-            json.dumps(report, indent=2) + "\n", encoding="utf-8"
-        )
+        write_diagnostic_json(out_dir, "build_identity.json", report)
         print(json.dumps(report, indent=2))
         return 1
 
     digest = sha256_file(binary)
     size = binary.stat().st_size
-    staged = ARTIFACTS / BINARY_NAME
-    staged.write_bytes(binary.read_bytes())
+    staged = write_once_bytes(out_dir / BINARY_NAME, binary.read_bytes())
     report.update(
         {
             "status": "verified",
@@ -187,12 +192,8 @@ def main() -> int:
             "workload_id": "apolloexplorer.server",
         }
     )
-    (EVIDENCE / "build_identity.json").write_text(
-        json.dumps(report, indent=2) + "\n", encoding="utf-8"
-    )
-    (ARTIFACTS / "ApolloExplorerSrv.sha256").write_text(
-        f"{digest}  {BINARY_NAME}\n", encoding="utf-8"
-    )
+    write_diagnostic_json(out_dir, "build_identity.json", report)
+    write_once_text(out_dir / f"{BINARY_NAME}.sha256", f"{digest}  {BINARY_NAME}\n")
     print(json.dumps(report, indent=2))
     return 0
 

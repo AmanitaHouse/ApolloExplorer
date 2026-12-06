@@ -10,19 +10,15 @@ from __future__ import annotations
 
 import json
 import socket
-import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 ATEST = Path(__file__).resolve().parents[1]
-EVIDENCE = ATEST / "evidence" / "adoption"
-ATF_PHYS = Path(
-    "/mnt/d/Development/per/ATestFramework/.atestframework/host-state/"
-    "physical-enablement"
-)
-RELAUNCH = ATF_PHYS / "_relaunch_winuae_shellroute.ps1"
 AMIGENT_PORT = 16801
+sys.path.insert(0, str(ATEST))
+
+from evidence_output import diagnostics_dir, write_diagnostic_json  # noqa: E402
 
 
 def _utc_now() -> str:
@@ -38,9 +34,9 @@ def tcp_open(host: str, port: int, timeout: float = 1.0) -> bool:
 
 
 def main() -> int:
-    EVIDENCE.mkdir(parents=True, exist_ok=True)
+    out_dir = diagnostics_dir("disposable_lifecycle_attempt")
     build = {}
-    build_path = EVIDENCE / "build_identity.json"
+    build_path = out_dir / "build_identity.json"
     if build_path.is_file():
         build = json.loads(build_path.read_text(encoding="utf-8"))
 
@@ -76,56 +72,24 @@ def main() -> int:
         report["detail"] = (
             "Unrelated AE listener on 30302 — isolation failure; no contact attempted."
         )
-        _write(report)
+        _write(out_dir, report)
         return 3
 
     if not amigent_up:
-        # Optional restore is operator-environment specific; try relaunch script if present.
-        if RELAUNCH.is_file():
-            step("winuae_relaunch_attempt", script=str(RELAUNCH))
-            try:
-                # PowerShell relaunch from Windows host; may be invoked via powershell.exe
-                ps = subprocess.run(
-                    [
-                        "powershell.exe",
-                        "-NoProfile",
-                        "-ExecutionPolicy",
-                        "Bypass",
-                        "-File",
-                        str(RELAUNCH).replace("/mnt/d/", "D:/").replace("/", "\\"),
-                    ],
-                    capture_output=True,
-                    text=True,
-                    timeout=120,
-                    check=False,
-                )
-                step(
-                    "winuae_relaunch_result",
-                    returncode=ps.returncode,
-                    stdout_tail=(ps.stdout or "")[-2000:],
-                    stderr_tail=(ps.stderr or "")[-2000:],
-                )
-                # Wait briefly for AmiGent
-                for _ in range(30):
-                    if tcp_open("127.0.0.1", AMIGENT_PORT, timeout=0.5):
-                        amigent_up = True
-                        break
-                    import time
-
-                    time.sleep(1)
-            except (OSError, subprocess.SubprocessError) as exc:
-                step("winuae_relaunch_error", error=str(exc))
-        else:
-            step("winuae_relaunch_skipped", reason="relaunch script not found")
-
-    if not amigent_up:
+        step(
+            "winuae_launch_not_attempted",
+            reason=(
+                "emulators are launched only by a harness-owned ManagedSession "
+                "(tools/run_ae_lifecycle_adoption.py); this diagnostic never starts one"
+            ),
+        )
         report["status"] = "blocked"
         report["limitation_code"] = "DISPOSABLE_AMIGENT_NOT_REACHABLE"
         report["detail"] = (
             "Disposable AmiGent shell-route (127.0.0.1:16801) is not reachable. "
             "Cannot stage or observe on disposable AmigaOS without restoring WinUAE."
         )
-        _write(report)
+        _write(out_dir, report)
         return 2
 
     step("amigent_reachable", port=AMIGENT_PORT)
@@ -179,15 +143,14 @@ def main() -> int:
         report["status"] = "refused"
         report["limitation_code"] = "AE_PORT_ALREADY_BOUND"
 
-    _write(report)
+    _write(out_dir, report)
     # Exit 0 for honest limitation recording (adoption finding), not a silent pass.
     # Use 0 so orchestration continues; findings.md classifies this as a gap.
     return 0
 
 
-def _write(report: dict) -> None:
-    path = EVIDENCE / "disposable_lifecycle_attempt.json"
-    path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+def _write(out_dir: Path, report: dict) -> None:
+    write_diagnostic_json(out_dir, "disposable_lifecycle_attempt.json", report)
     print(json.dumps(report, indent=2))
 
 

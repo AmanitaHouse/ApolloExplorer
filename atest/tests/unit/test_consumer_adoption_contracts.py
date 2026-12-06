@@ -252,7 +252,6 @@ def test_harness_refuses_tainted_target_before_launching_emulator(tmp_path, monk
 
     monkeypatch.setattr(session_pkg, "ManagedSession", _no_launch)
     monkeypatch.setattr(adoption_mod, "ADOPTION_DIR", tmp_path / "adoption")
-    monkeypatch.setattr(adoption_mod, "SUMMARY_PATH", tmp_path / "adoption" / "summary.json")
     monkeypatch.setattr(adoption_mod, "_port_open", lambda _p: False)
     monkeypatch.setattr(
         sys,
@@ -264,12 +263,72 @@ def test_harness_refuses_tainted_target_before_launching_emulator(tmp_path, monk
             "--session-record-dir", str(tmp_path / "sessions"),
         ],
     )
+    historical = tmp_path / "adoption" / "AE_LIFECYCLE_ADOPTION_RUN.json"
+    historical.parent.mkdir(parents=True)
+    historical.write_text('{"run_id": "289d6efd", "status": "FAIL"}\n', encoding="utf-8")
     assert adoption_mod.main() == 2
-    summary = json.loads((tmp_path / "adoption" / "summary.json").read_text(encoding="utf-8"))
+    assert adoption_mod.main() == 2
+    summaries = sorted((tmp_path / "adoption" / "runs").glob("*/AE_LIFECYCLE_ADOPTION_RUN.json"))
+    assert len(summaries) == 2
+    summary = json.loads(summaries[0].read_text(encoding="utf-8"))
     assert summary["status"] == "BLOCKED"
     assert "TAINTED" in summary["reason"]
     assert "session" not in summary
     assert not (tmp_path / "sessions").exists()
+    assert historical.read_text(encoding="utf-8") == '{"run_id": "289d6efd", "status": "FAIL"}\n'
+
+
+def test_evidence_output_is_write_once_and_refuses_protected_locations(tmp_path, monkeypatch):
+    import evidence_output as eo
+
+    existing = tmp_path / "result.json"
+    existing.write_text("historical", encoding="utf-8")
+    with pytest.raises(eo.EvidenceOverwriteRefused):
+        eo.write_once_json(existing, {"new": True})
+    assert existing.read_text(encoding="utf-8") == "historical"
+    for root in eo.PROTECTED_ROOTS:
+        with pytest.raises(eo.EvidenceOverwriteRefused):
+            eo.write_diagnostic_json(root / "x", "probe.json", {})
+    assert not any((root / "x").exists() for root in eo.PROTECTED_ROOTS)
+
+    monkeypatch.setenv(eo.DIAGNOSTICS_DIR_ENV, str(eo.EVIDENCE_ROOT / "adoption"))
+    with pytest.raises(eo.EvidenceOverwriteRefused):
+        eo.diagnostics_dir("probe", root=tmp_path / "diagnostics")
+    monkeypatch.delenv(eo.DIAGNOSTICS_DIR_ENV)
+    first = eo.diagnostics_dir("probe", root=tmp_path / "diagnostics")
+    second = eo.diagnostics_dir("probe", root=tmp_path / "diagnostics")
+    assert first != second
+
+
+def test_offline_diagnostic_writes_only_a_fresh_diagnostics_directory(tmp_path, monkeypatch):
+    import evidence_output as eo
+    from tools import host_protocol_rehearsal
+
+    protected = {
+        p: p.stat().st_mtime_ns
+        for root in eo.PROTECTED_ROOTS if root.exists()
+        for p in root.rglob("*") if p.is_file()
+    }
+    monkeypatch.setattr(eo, "DIAGNOSTICS_ROOT", tmp_path / "diagnostics")
+    monkeypatch.delenv(eo.DIAGNOSTICS_DIR_ENV, raising=False)
+    assert host_protocol_rehearsal.main() == 0
+    assert host_protocol_rehearsal.main() == 0
+    outputs = sorted((tmp_path / "diagnostics").glob("*/host_protocol_rehearsal.json"))
+    assert len(outputs) == 2
+    assert json.loads(outputs[0].read_text(encoding="utf-8"))["status"] == "pass"
+    assert {
+        p: p.stat().st_mtime_ns for p in protected
+    } == protected
+
+
+def test_consumer_tools_write_evidence_only_through_write_once_helpers():
+    offenders = []
+    for path in sorted((ATEST_ROOT / "tools").glob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        for needle in (".write_text(", ".write_bytes(", "shutil.rmtree(", 'open("w', "open('w"):
+            if needle in text:
+                offenders.append(f"{path.name}: {needle}")
+    assert offenders == []
 
 
 def test_session_parent_removed_only_when_created_and_empty(tmp_path):

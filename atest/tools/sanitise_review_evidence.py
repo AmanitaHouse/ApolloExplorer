@@ -1,14 +1,23 @@
 #!/usr/bin/env python3
-"""Copy raw evidence aside and write a sanitised review pack (no secrets/paths)."""
+"""Copy raw evidence aside and write a sanitised review pack (no secrets/paths).
+
+Write-once: an existing review pack or raw copy is never replaced or deleted,
+so the preserved ``b70adab4`` review evidence cannot be regenerated over.
+"""
 
 from __future__ import annotations
 
 import json
 import shutil
+import sys
 import time
 from pathlib import Path
 
 ATEST = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ATEST))
+
+from evidence_output import EvidenceOverwriteRefused, write_once_json  # noqa: E402
+
 RAW_ROOT = ATEST / "evidence" / "raw"
 REV = ATEST / "evidence" / "review"
 ADOPT = ATEST / "evidence" / "adoption"
@@ -24,18 +33,20 @@ PASS_RUN = (
 
 def main() -> int:
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    outputs = [REV / n for n in (
+        "GENUINE_LIFECYCLE_SUMMARY.json", "genuine_lifecycle_detail.json", "build_identity.json",
+    )]
+    existing = [str(p) for p in outputs if p.exists()]
+    if existing:
+        raise EvidenceOverwriteRefused(f"review pack already exists; not regenerating: {existing}")
     RAW_ROOT.mkdir(parents=True, exist_ok=True)
     REV.mkdir(parents=True, exist_ok=True)
     if ADOPT.exists():
-        dest = RAW_ROOT / f"adoption-{stamp}"
-        if dest.exists():
-            shutil.rmtree(dest)
-        shutil.copytree(ADOPT, dest)
+        shutil.copytree(ADOPT, RAW_ROOT / f"adoption-{stamp}")  # fails if present
     if PASS_RUN.exists():
         run_dest = RAW_ROOT / "pass-run-b70adab4"
-        if run_dest.exists():
-            shutil.rmtree(run_dest)
-        shutil.copytree(PASS_RUN, run_dest)
+        if not run_dest.exists():
+            shutil.copytree(PASS_RUN, run_dest)
 
     detail = json.loads((ADOPT / "genuine_lifecycle_detail.json").read_text(encoding="utf-8"))
     build = json.loads((ADOPT / "build_identity.json").read_text(encoding="utf-8"))
@@ -70,12 +81,8 @@ def main() -> int:
             "Raw evidence retained under evidence/raw/ (local / gitignored)."
         ),
     }
-    (REV / "GENUINE_LIFECYCLE_SUMMARY.json").write_text(
-        json.dumps(summary, indent=2) + "\n", encoding="utf-8"
-    )
-    (REV / "genuine_lifecycle_detail.json").write_text(
-        json.dumps(detail, indent=2) + "\n", encoding="utf-8"
-    )
+    write_once_json(REV / "GENUINE_LIFECYCLE_SUMMARY.json", summary)
+    write_once_json(REV / "genuine_lifecycle_detail.json", detail)
     sb = {
         k: v
         for k, v in build.items()
@@ -83,9 +90,7 @@ def main() -> int:
     }
     if isinstance(sb.get("launcher"), dict):
         sb["launcher"] = {k: v for k, v in sb["launcher"].items() if k != "path"}
-    (REV / "build_identity.json").write_text(
-        json.dumps(sb, indent=2) + "\n", encoding="utf-8"
-    )
+    write_once_json(REV / "build_identity.json", sb)
     print(json.dumps(summary, indent=2))
     return 0
 

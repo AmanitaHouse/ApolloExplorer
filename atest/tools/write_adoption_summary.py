@@ -10,11 +10,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ATEST = Path(__file__).resolve().parents[1]
-EV = ATEST / "evidence" / "adoption"
+sys.path.insert(0, str(ATEST))
+
+from evidence_output import diagnostics_dir, write_diagnostic_json  # noqa: E402
 
 
 def main() -> int:
-    EV.mkdir(parents=True, exist_ok=True)
+    EV = diagnostics_dir("adoption_summary")
     summary: dict = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "consumer": "ApolloExplorer/atest",
@@ -88,8 +90,7 @@ def main() -> int:
         if summary["gates"]["S3_sim_suite"] and summary["gates"]["host_protocol_oracle"]
         else "adoption_incomplete"
     )
-    out = EV / "ADOPTION_RUN_SUMMARY.json"
-    out.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    write_diagnostic_json(EV, "ADOPTION_RUN_SUMMARY.json", summary)
     print(json.dumps({"status": summary["status"], "gates": summary["gates"]}, indent=2))
     return 0 if summary["status"] == "adoption_complete_with_findings" else 1
 
