@@ -1,36 +1,24 @@
 {
-  "milestone": "genuine_disposable_lifecycle_pass",
+  "milestone": "genuine_disposable_lifecycle_PASS_REJECTED",
   "assessment_prior": "adoption_complete_with_findings",
   "package": "atestframework==0.1.0rc1",
   "run_id": "b70adab4-5f59-4098-b741-23eb62ed2621",
-  "functional": "PASS",
-  "infrastructure": "COMPLETED",
-  "genuine_lifecycle": {
-    "shell_route_outcome": "PASS",
-    "ae_port_ready": true,
-    "version": {
-      "major": 1,
-      "minor": 3,
-      "rev": 0,
-      "release_type": "U"
-    },
-    "dir_match": true,
-    "dir_names_sorted": [
-      "marker.txt",
-      "subdir"
-    ],
-    "listen_port_reclaimed": true
+  "prior_recorded_functional": "PASS",
+  "acceptance": "REJECTED",
+  "rejection_reason": {
+    "operator_confirmed": "AmigaOS Software Failure requester #80000008 observed on disposable WinUAE",
+    "contract_defects": [
+      "verify_cleanup_port_only",
+      "cleanup_suppresses_errors_clears_ownership",
+      "cleanup_safe_unconditional_true",
+      "synthesised_ATEST_APP_OK",
+      "no_software_failure_or_health_gate",
+      "no_crash_vs_orderly_distinction",
+      "unowned_recursive_staging_wipe",
+      "framework_cleanup_skipped"
+    ]
   },
-  "build": {
-    "status": "verified",
-    "crossdev": "GCC-6.50-Stable under WSL home ApolloCrossDev",
-    "server_sha256": "12b837d0d83ad696153d9714e86e862e0ddc4be9676b305d966bcc26509d929d",
-    "server_size": 33448,
-    "launcher_sha256": "101aa5e2c54564332848d77043c778b180c2cd9adb6159fa54b85e7257df1428"
-  },
-  "gaps_retained": [
-    "ADMIT_CONSUMER_BEHAVIOURAL_OWNERSHIP",
-    "CONFINED_APP_ASSERTION_LOCK"
-  ],
-  "notes": "Absolute host paths and secrets omitted. Raw evidence retained under evidence/raw/ (local / gitignored)."
+  "investigation": "docs/b70adab4-pass-rejection-and-crash-investigation.md",
+  "framework_gap": "DAEMON_LIFECYCLE_ACCEPTANCE_CONTRACT",
+  "notes": "Do not treat TCP reclaim or synthesised micro-app oracle as success. Raw preservation under evidence/raw/crash-reject-b70adab4/."
 }

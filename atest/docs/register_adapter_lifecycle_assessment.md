@@ -37,26 +37,16 @@ target.
 **not sufficient** for an honest, first-class application-server lifecycle
 expressed as consumer-defined behavioural ops on disposable AmigaOS.
 
-## 3. Feasible bounded pattern within 0.1.0rc1 (consumer-side)
+## 3. Attempted bounded pattern — **rejected for genuine PASS**
 
-Keep framework admission by implementing a disposable adapter that:
+A consumer adapter was implemented that stuffed AE lifecycle into
+`observe_confined_shell_app` (synthesising `ATEST_APP_OK`, host protocol side
+channel, port-only reclaim). Run `b70adab4` recorded PASS then was **rejected**
+after operator Software Failure `#80000008` and contract review.
 
-1. Sets `confined_echo_shell_route=True`, `objective_authorised=True`, `fictional=False`.
-2. Exposes a single execute op `observe_confined_shell_app` (admission-compatible).
-3. Inside that execute (adapter-owned, still no `amiga_exec`):
-   - hash-bind and `amiga_put` `ApolloExplorerSrv` into Shell-route staging;
-   - hash-bind and run a small launcher micro-app via the published confined
-     Shell-route (oracle token `ATEST_APP_OK`);
-   - launcher starts `ApolloExplorerSrv NOICON` asynchronously on-target;
-   - host-side AE protocol client (loopback) performs ready → DIR fixture →
-     `PMT_SHUTDOWN_SERVER` → reclaim probes;
-   - returns a structured stdout oracle for assertions;
-   - cleanup deletes staging; disposition remains framework-managed.
-
-Protocol knowledge stays in ApolloExplorer. This stretches the *name*
-`observe_confined_shell_app` to mean “confined shell-route owned AE lifecycle
-workload” — acceptable as a **bounded consumer adapter**, not as a silent
-framework change.
+That pattern **conceals unsupported daemon lifecycle semantics** behind confined
+micro-app admission and must not be used for acceptance. See
+[`b70adab4-pass-rejection-and-crash-investigation.md`](b70adab4-pass-rejection-and-crash-investigation.md).
 
 ## 4. Additional validation lock on confined-shell behavioural tests
 
@@ -73,7 +63,13 @@ enforce them internally (fail closed in `execute`) and write side evidence.
 
 **Gap ID (related):** `CONFINED_APP_ASSERTION_LOCK`
 
-## 5. Missing framework contract (if first-class ops are required)
+## 5. Missing framework contracts
+
+**Gap ID:** `DAEMON_LIFECYCLE_ACCEPTANCE_CONTRACT` (blocking for genuine PASS)
+
+Requires first-class lifecycle ownership plus mandatory Software Failure /
+health, crash-vs-orderly, filesystem cleanup, and baseline-relative reclaim
+evidence — not micro-app token reuse. Details in the rejection investigation §6.
 
 **Gap ID:** `ADMIT_CONSUMER_BEHAVIOURAL_OWNERSHIP`
 

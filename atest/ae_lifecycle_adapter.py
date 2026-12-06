@@ -1,9 +1,13 @@
 """Disposable AmigaOS ApolloExplorer lifecycle adapter (consumer-owned).
 
-Registered via ``register_adapter``. Uses published confined Shell-route ownership
-for admission (``observe_confined_shell_app``) while performing AE server
-start → protocol ready → RAM fixture DIR → PMT_SHUTDOWN_SERVER → reclaim inside
-the adapter. Never calls ``amiga_exec``.
+**REJECTED for genuine PASS acceptance** after run ``b70adab4`` (operator
+Software Failure ``#80000008``) and contract review. This module is retained as
+failure evidence / investigation aid only. It must not be used to claim
+daemon-lifecycle success: it synthesises ``ATEST_APP_OK``, skips honest cleanup
+verification, and repurposes confined micro-app admission. See
+``docs/b70adab4-pass-rejection-and-crash-investigation.md``.
+
+Never calls ``amiga_exec``.
 """
 
 from __future__ import annotations
