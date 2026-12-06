@@ -64,6 +64,26 @@ def pack_version(major: int, minor: int, rev: int, release_type: int) -> bytes:
     ) + bytes([release_type & 0xFF])
 
 
+DISCONNECT_MESSAGE_LEN = 128
+
+
+def pack_disconnect(message: str = "Server is shutting down.") -> bytes:
+    """Pack ProtocolMessageDisconnect_t (PMT_CLOSING + char message[128])."""
+    raw = message.encode("latin-1", errors="replace")[: DISCONNECT_MESSAGE_LEN - 1]
+    padded = raw + b"\x00" * (DISCONNECT_MESSAGE_LEN - len(raw))
+    total = HEADER_STRUCT.size + DISCONNECT_MESSAGE_LEN
+    return pack_header(C.PMT_CLOSING, total) + padded
+
+
+def parse_disconnect(payload: bytes) -> str:
+    """Decode ProtocolMessageDisconnect_t message field."""
+    if not payload:
+        return ""
+    return payload[:DISCONNECT_MESSAGE_LEN].split(b"\x00", 1)[0].decode(
+        "latin-1", errors="replace"
+    )
+
+
 def parse_dir_list(payload: bytes) -> tuple[int, list[tuple[int, int, str]]]:
     """Return (entry_count, [(type, size, filename), ...])."""
     if len(payload) < 4:

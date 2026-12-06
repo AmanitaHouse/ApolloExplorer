@@ -18,9 +18,9 @@ def main() -> int:
     summary: dict = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "consumer": "ApolloExplorer/atest",
-        "package": "atestframework==0.1.0rc1",
+        "package": "atestframework @ efae401eadb2113c0fa0c635186d8c4b2c927add",
         "resolved_from": (
-            "git+https://github.com/AmanitaHouse/ATestFramework.git@v0.1.0rc1"
+            "git+https://github.com/AmanitaHouse/ATestFramework.git@efae401eadb2113c0fa0c635186d8c4b2c927add"
         ),
         "artefacts": {},
     }

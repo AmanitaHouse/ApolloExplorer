@@ -18,7 +18,7 @@ ATEST = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ATEST))
 
 from protocol.client import ApolloExplorerClient  # noqa: E402
-from protocol.constants import DET_FILE, DET_USERDIR  # noqa: E402
+from protocol.constants import DET_FILE, DET_USERDIR, PMT_CLOSING  # noqa: E402
 from protocol.mock_server import MockApolloExplorerServer  # noqa: E402
 
 EVIDENCE = ATEST / "evidence" / "adoption"
@@ -90,31 +90,40 @@ def main() -> int:
                 print(json.dumps(report, indent=2))
                 return 1
 
-            client.shutdown_server()
+            ack = client.shutdown_server()
             report["shutdown_requested_by_client"] = True
+            report["shutdown_ack"] = {
+                "msg_type": ack.msg_type,
+                "msg_type_hex": f"0x{ack.msg_type:08x}",
+                "message": ack.message,
+                "socket_closed": ack.socket_closed,
+            }
 
-        # Allow mock thread to observe shutdown and stop accepting.
+        # Allow mock server thread to independently terminate & close listen port
+        # before the context manager exits.
         deadline = time.monotonic() + 3.0
         while time.monotonic() < deadline and port_open(server.listen_port):
-            if server.shutdown_requested:
-                break
             time.sleep(0.05)
 
         report["mock_shutdown_flag"] = server.shutdown_requested
         report["clients_served"] = server.clients_served
+        report["listen_port_closed_before_ctx_exit"] = not port_open(server.listen_port)
 
-    # After context exit, listen socket must be closed (reclaim).
+    # After context exit, listen socket must remain closed (reclaim).
     time.sleep(0.1)
     still_open = port_open(report["listen_port"])
     report["listen_port_reclaimed"] = not still_open
-    if not server.shutdown_requested or still_open:
-        # shutdown_requested checked after server stopped — capture from report
-        pass
 
-    # Re-read shutdown from report; server object still available after with.
+    ack_ok = (
+        report.get("shutdown_ack", {}).get("msg_type") == PMT_CLOSING
+        and bool(report.get("shutdown_ack", {}).get("message"))
+        and bool(report.get("shutdown_ack", {}).get("socket_closed"))
+    )
     ok = (
         report.get("dir_match")
+        and ack_ok
         and report.get("mock_shutdown_flag")
+        and report.get("listen_port_closed_before_ctx_exit")
         and report.get("listen_port_reclaimed")
     )
     report["status"] = "pass" if ok else "fail"

@@ -64,17 +64,23 @@ class MockApolloExplorerServer:
         self.stop()
 
     def _serve(self) -> None:
-        while not self._stop.is_set():
+        try:
+            while not self._stop.is_set():
+                try:
+                    self._listen.settimeout(0.5)
+                    conn, _addr = self._listen.accept()
+                except TimeoutError:
+                    continue
+                except OSError:
+                    break
+                threading.Thread(
+                    target=self._handle_bootstrap, args=(conn,), daemon=True
+                ).start()
+        finally:
             try:
-                self._listen.settimeout(0.5)
-                conn, _addr = self._listen.accept()
-            except TimeoutError:
-                continue
+                self._listen.close()
             except OSError:
-                break
-            threading.Thread(
-                target=self._handle_bootstrap, args=(conn,), daemon=True
-            ).start()
+                pass
 
     def _handle_bootstrap(self, conn: socket.socket) -> None:
         session = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -134,6 +140,12 @@ class MockApolloExplorerServer:
                         )
                 elif header.type == C.PMT_SHUTDOWN_SERVER:
                     self.shutdown_requested = True
+                    try:
+                        sock.sendall(
+                            framing.pack_disconnect("Server is shutting down.")
+                        )
+                    except OSError:
+                        pass
                     if self.on_shutdown:
                         self.on_shutdown()
                     self._stop.set()

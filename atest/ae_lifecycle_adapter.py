@@ -62,9 +62,16 @@ def _sha_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+LEGACY_DISABLED_REASON = (
+    "ae_disposable_lifecycle is disabled after run b70adab4 rejection "
+    "(Software Failure #80000008 and acceptance-contract defects); use "
+    "ae_application_lifecycle under ADR-0013."
+)
+
+
 @dataclass
 class AeDisposableLifecycleAdapter:
-    """Non-fictional disposable AE lifecycle under confined Shell-route admission."""
+    """DISABLED legacy disposable AE adapter (preserved as b70adab4 evidence only)."""
 
     host: str
     port: int
@@ -92,8 +99,11 @@ class AeDisposableLifecycleAdapter:
     _contact_count: int = 0
     _lifecycle_detail: dict[str, Any] = field(default_factory=dict)
 
+    def __post_init__(self) -> None:
+        raise AdapterError(LEGACY_DISABLED_REASON)
+
     def physical_contact_allowed(self) -> bool:
-        return bool(self.objective_authorised and self.confined_echo_shell_route)
+        return False
 
     def probe_capabilities(self) -> CapabilitySet:
         caps = {"obs.confined_shell_app", "sim.baseline", "ae.disposable_lifecycle"}
@@ -159,7 +169,7 @@ class AeDisposableLifecycleAdapter:
     def execute(
         self, ops: tuple[Operation, ...], *, max_scratch_bytes: int
     ) -> dict[str, Any]:
-        self._contact_count += 1
+        raise AdapterError(LEGACY_DISABLED_REASON)
         if len(ops) != 1 or ops[0].op.lower() != "observe_confined_shell_app":
             raise AdapterError(
                 "ae disposable lifecycle admits exactly observe_confined_shell_app "
@@ -634,39 +644,9 @@ class AeDisposableLifecycleAdapter:
 
 
 def _factory(options: Mapping[str, Any]) -> AeDisposableLifecycleAdapter:
-    from atestframework.secrets import resolve_path_option
-
-    key_path = resolve_path_option(dict(options), "key_path")
-    key = key_path.read_text(encoding="utf-8").strip()
-    amigent_src = resolve_path_option(dict(options), "amigent_src")
-    app = None
-    server = None
-    if options.get("app_binary_path"):
-        app = resolve_path_option(dict(options), "app_binary_path")
-    if options.get("server_binary_path"):
-        server = resolve_path_option(dict(options), "server_binary_path")
-    return AeDisposableLifecycleAdapter(
-        host=str(options.get("host", "127.0.0.1")),
-        port=int(options.get("port", 16801)),
-        roster=str(options.get("roster", "127.0.0.1")),
-        key=key,
-        amigent_src=amigent_src,
-        environment=str(options.get("environment", "workbench")),
-        objective_authorised=bool(options.get("objective_authorised", False)),
-        require_tls=bool(options.get("require_tls", False)),
-        app_binary_path=app,
-        server_binary_path=server,
-        workload_id=str(options.get("workload_id") or "").strip() or None,
-        expected_binary_sha256=str(options.get("expected_binary_sha256") or "").strip()
-        or None,
-        expected_server_sha256=str(options.get("expected_server_sha256") or "").strip()
-        or None,
-        max_binary_bytes=(
-            int(options["max_binary_bytes"])
-            if options.get("max_binary_bytes") is not None
-            else None
-        ),
-    )
+    raise AdapterError(LEGACY_DISABLED_REASON)
 
 
-register_adapter("ae_disposable_lifecycle", _factory)
+# Legacy executable adapter registration intentionally disabled after b70adab4
+# rejection; historical implementation retained above for forensic reference.
+_UNUSED_REGISTER_ADAPTER = register_adapter

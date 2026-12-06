@@ -26,6 +26,13 @@ class ServerVersion:
     release_type: str
 
 
+@dataclass(frozen=True)
+class ShutdownAck:
+    msg_type: int
+    message: str
+    socket_closed: bool
+
+
 class ApolloExplorerClient:
     """Connect → NEW_CLIENT_PORT reconnect → GET_VERSION readiness."""
 
@@ -48,6 +55,7 @@ class ApolloExplorerClient:
         self._sock: socket.socket | None = None
         self.session_port: int | None = None
         self.version: ServerVersion | None = None
+        self.last_shutdown_ack: ShutdownAck | None = None
 
     def close(self) -> None:
         if self._sock is not None:
@@ -111,17 +119,63 @@ class ApolloExplorerClient:
         _count, raw = framing.parse_dir_list(payload)
         return [DirEntry(entry_type=t, size=s, filename=n) for t, s, n in raw]
 
-    def shutdown_server(self) -> None:
+    def shutdown_server(self) -> ShutdownAck:
+        """Send PMT_SHUTDOWN_SERVER and verify documented PMT_CLOSING + EOF.
+
+        Matches Amiga ``AEClientThread.c`` (`PMT_CLOSING` disconnect notice
+        followed by `CloseSocket(newClientSocket)`). Fails closed if the server
+        omits ``PMT_CLOSING`` or keeps the session socket open.
+        """
         if self._sock is None:
             raise RuntimeError("not connected")
+        self.last_shutdown_ack = None
         self._send(framing.pack_simple(C.PMT_SHUTDOWN_SERVER))
-        # Server may close without further reply; tolerate either.
-        try:
-            self._sock.settimeout(1.0)
-            self._sock.recv(1)
-        except OSError:
-            pass
+        deadline = time.monotonic() + self.timeout
+        disconnect_msg: str | None = None
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("timed out waiting for PMT_CLOSING after shutdown")
+            self._sock.settimeout(remaining)
+            header, payload = self._recv_message(self._sock)
+            if getattr(C, "PMT_PING", 0x00000022) == header.type:
+                continue
+            if header.type != C.PMT_CLOSING:
+                raise RuntimeError(
+                    f"expected PMT_CLOSING (0x{C.PMT_CLOSING:x}) after shutdown, "
+                    f"got type=0x{header.type:x}"
+                )
+            disconnect_msg = framing.parse_disconnect(payload)
+            break
+
+        # Confirm the server independently closes the session socket after PMT_CLOSING.
+        socket_closed = False
+        eof_deadline = min(deadline, time.monotonic() + min(self.timeout, 5.0))
+        while time.monotonic() < eof_deadline:
+            rem = max(0.05, eof_deadline - time.monotonic())
+            self._sock.settimeout(rem)
+            try:
+                extra = self._sock.recv(1)
+            except (ConnectionResetError, BrokenPipeError):
+                socket_closed = True
+                break
+            except TimeoutError:
+                break
+            if extra == b"":
+                socket_closed = True
+                break
         self.close()
+        if not socket_closed:
+            raise RuntimeError(
+                "server sent PMT_CLOSING but did not close the session socket"
+            )
+        ack = ShutdownAck(
+            msg_type=C.PMT_CLOSING,
+            message=disconnect_msg or "",
+            socket_closed=True,
+        )
+        self.last_shutdown_ack = ack
+        return ack
 
     def _send(self, data: bytes) -> None:
         assert self._sock is not None

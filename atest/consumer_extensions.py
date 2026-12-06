@@ -228,22 +228,12 @@ register_assertion("ae_dir_fixture_match", evaluate=_eval_dir_fixture)
 
 
 def _eval_genuine_lifecycle(spec, output, view, observation):
-    """Independent oracle: disposable adapter recorded DIR/shutdown/reclaim."""
-    from ae_lifecycle_adapter import LAST_GENUINE
-
-    if not LAST_GENUINE.get("ok"):
-        return False, "ae_genuine_lifecycle_ok: no successful genuine run recorded"
-    if not LAST_GENUINE.get("dir_match"):
-        return False, f"ae_genuine_lifecycle_ok: dir_match false ({LAST_GENUINE!r})"
-    if not LAST_GENUINE.get("listen_port_reclaimed"):
-        return False, "ae_genuine_lifecycle_ok: listen port not reclaimed"
-    expected = "DIR=" + ",".join(_RAM_FIXTURE["expected_names_excluding_root"])
-    if LAST_GENUINE.get("fixture_oracle") != expected:
-        return False, (
-            f"ae_genuine_lifecycle_ok: fixture_oracle "
-            f"{LAST_GENUINE.get('fixture_oracle')!r} != {expected!r}"
-        )
-    return True, "ok"
+    """Disabled legacy assertion (rejected after run b70adab4; ADR-0013 supersedes)."""
+    return (
+        False,
+        "ae_genuine_lifecycle_ok is disabled: legacy ae_disposable_lifecycle was "
+        "rejected after run b70adab4; use ae_application_lifecycle (ADR-0013)",
+    )
 
 
 register_assertion("ae_genuine_lifecycle_ok", evaluate=_eval_genuine_lifecycle)

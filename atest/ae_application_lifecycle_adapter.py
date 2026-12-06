@@ -41,6 +41,12 @@ from atestframework.adapt.amigent.disposable_endpoint import (  # noqa: E402
     assert_adapter_disposable_identity,
     require_disposable_endpoint,
 )
+from atestframework.adapt.amigent.disposable_observations import (  # noqa: E402
+    observe_filesystem_path,
+    observe_filesystem_paths_absent,
+    observe_screen_health,
+    observe_tasks_state,
+)
 from atestframework.adapt.amigent.echo_shell_route_admission import (  # noqa: E402
     STAGING_DIR as SHELL_ROUTE_STAGING_DIR,
 )
@@ -82,8 +88,8 @@ from atestframework.lifecycle.durable_artefacts import (  # noqa: E402
 )
 from atestframework.model.types import Operation  # noqa: E402
 
-from protocol.client import ApolloExplorerClient  # noqa: E402
-from protocol.constants import MAIN_LISTEN_PORTNUMBER  # noqa: E402
+from protocol.client import ApolloExplorerClient, ShutdownAck  # noqa: E402
+from protocol.constants import MAIN_LISTEN_PORTNUMBER, PMT_CLOSING  # noqa: E402
 
 ADAPTER_NAME = "ae_application_lifecycle"
 LIFECYCLE_OP = "observe_application_lifecycle"
@@ -112,16 +118,9 @@ _MARKER_BYTES = b"AE_MARK_0123"  # 12 bytes, as fixture size
 EXPECTED_NAMES = tuple(FIXTURE["expected_names_excluding_root"])
 EXPECTED_OUTPUT = "AE_DIR=" + ",".join(sorted(EXPECTED_NAMES))
 
-# Software Failure / Guru gate (fail closed; never healthy on empty text).
-SOFTWARE_FAILURE_TOKENS = ("software failure", "guru meditation", "task held")
-AE_TASK_NEEDLES = ("apolloexplorer",)
-_ABSENT_NEEDLES = (
-    "object not found",
-    "not found",
-    "no such",
-    "couldn't find",
-    "could not find",
-)
+# Documented Amiga server tasks (ApolloExplorerServerAmiga.c,
+# AEDiscoveryThread.c, AEClientThread.c).
+AE_TASK_NEEDLES = ("apolloexplorer", "aediscoverythread", "aeclientthread")
 
 
 def _utc_now() -> str:
@@ -147,7 +146,7 @@ class AeApplicationLifecycleAdapter:
     port: int
     roster: str
     key: str
-    amigent_src: Path
+    amigent_src: Path | None = None
     environment: str = "workbench"
     # Contract opt-in (necessary, never sufficient without sealed authorisation).
     application_lifecycle_contract: bool = True
@@ -167,7 +166,7 @@ class AeApplicationLifecycleAdapter:
     ae_listen_port: int = MAIN_LISTEN_PORTNUMBER
     protocol_timeout: float = 20.0
     require_shell_task_termination: bool = True
-    task_settle_seconds: float = 10.0
+    task_settle_seconds: float = 15.0
     # Durable artefacts.
     durable_artefact_root: Path | None = None
     artefact_store: DurableRetainedArtefactStore = field(
@@ -197,8 +196,10 @@ class AeApplicationLifecycleAdapter:
     scratch_used_bytes: int = 0
     _contact_count: int = 0
     _acquired_dirs: list[str] = field(default_factory=list)
+    _created_session_parent: bool = False
     _server_started: bool = False
     _shutdown_sent: bool = False
+    _shutdown_ack: dict[str, Any] | None = None
     _lifecycle_detail: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -259,8 +260,10 @@ class AeApplicationLifecycleAdapter:
         self.lifecycle_session_id = session_id
         self.lifecycle_max_tolerance = self._clamp(max_reclaim_tolerance_bytes)
         self._acquired_dirs = []
+        self._created_session_parent = False
         self._server_started = False
         self._shutdown_sent = False
+        self._shutdown_ack = None
         self._lifecycle_detail = {}
         self.pending_acquisitions.clear()
         if self.durable_artefact_root is not None:
@@ -295,7 +298,8 @@ class AeApplicationLifecycleAdapter:
         self._contact_count += 1
         self._before_contact()
         self._env()
-        sys.path.insert(0, str(self.amigent_src))
+        if self.amigent_src is not None and str(self.amigent_src) not in sys.path:
+            sys.path.insert(0, str(self.amigent_src))
         from amigent import safety
 
         safety.resume(self.host)
@@ -341,11 +345,24 @@ class AeApplicationLifecycleAdapter:
                 path = _norm_dir(str(op.args["path"]))
                 if path != SESSION_PATH:
                     raise AdapterError(f"refusing prepare mkdir of unauthorised path {path}")
-                # MakeDir is not mkdir -p; the parent is not session-owned.
-                try:
+                # MakeDir is not mkdir -p; only remove parent on cleanup if we created it.
+                parent_raw, _ = observe_filesystem_path(
+                    helpers["list_dir"],
+                    _SESSION_PARENT,
+                    expect_present=False,
+                    observer="ae.amiga_list",
+                )
+                parent_status = str(parent_raw.get("presence_status") or "")
+                if parent_status == "confirmed_absent":
                     helpers["mkdir"](_SESSION_PARENT)
-                except Exception:  # noqa: BLE001
-                    pass
+                    self._created_session_parent = True
+                elif parent_status in {"present", "empty_listing_ambiguous"}:
+                    self._created_session_parent = False
+                else:
+                    raise AdapterError(
+                        f"cannot verify parent path {_SESSION_PARENT} before mkdir "
+                        f"({parent_status}: {parent_raw.get('error', '')})"
+                    )
                 helpers["mkdir"](path.rstrip("/"))
                 helpers["put_bytes"](_SESSION_MARKER_BYTES, SESSION_MARKER)
                 self.paths.update({path, SESSION_MARKER})
@@ -485,8 +502,6 @@ class AeApplicationLifecycleAdapter:
                 f"DIR fixture mismatch: got {sorted(names)!r} "
                 f"expected {sorted(EXPECTED_NAMES)!r}"
             )
-        if not self._shutdown_sent:
-            raise AdapterError("PMT_SHUTDOWN_SERVER was not delivered")
         # Let any Software Failure requester surface before observing health.
         time.sleep(1.0)
 
@@ -543,6 +558,11 @@ class AeApplicationLifecycleAdapter:
             execution_detail="DIR fixture matched via protocol client",
         )
         self.last_lifecycle_evidence = evidence.to_public_dict()
+        if not self._shutdown_sent or not self._shutdown_ack:
+            err = self._lifecycle_detail.get("shutdown_error") or (
+                "PMT_CLOSING shutdown acknowledgement not observed"
+            )
+            raise AdapterError(f"protocol shutdown verification failed: {err}")
         return {
             "phase": "execute",
             "output": self.last_output,
@@ -579,9 +599,20 @@ class AeApplicationLifecycleAdapter:
             except Exception as exc:  # noqa: BLE001
                 dir_error = str(exc)
             try:
-                client.shutdown_server()
-                self._shutdown_sent = True
+                ack: ShutdownAck = client.shutdown_server()
+                self._shutdown_ack = {
+                    "msg_type": int(ack.msg_type),
+                    "msg_type_hex": f"0x{ack.msg_type:08x}",
+                    "message": ack.message,
+                    "socket_closed": bool(ack.socket_closed),
+                }
+                self._lifecycle_detail["shutdown_ack"] = dict(self._shutdown_ack)
+                self._shutdown_sent = bool(
+                    ack.msg_type == PMT_CLOSING and ack.socket_closed
+                )
             except Exception as exc:  # noqa: BLE001
+                self._shutdown_sent = False
+                self._shutdown_ack = None
                 self._lifecycle_detail["shutdown_error"] = str(exc)
         finally:
             client_cm.__exit__(None, None, None)
@@ -616,6 +647,22 @@ class AeApplicationLifecycleAdapter:
                 for target in (SESSION_MARKER, SESSION_PATH.rstrip("/")):
                     try:
                         helpers["delete"](target)
+                    except Exception:  # noqa: BLE001
+                        pass
+                if self._created_session_parent:
+                    try:
+                        entries = helpers["list_dir"](_SESSION_PARENT) or []
+                        remaining = [
+                            e
+                            for e in entries
+                            if (
+                                (e.get("name") if isinstance(e, dict) else str(e))
+                                not in {"", ".", ".."}
+                            )
+                        ]
+                        if not remaining:
+                            helpers["delete"](_SESSION_PARENT)
+                            self._created_session_parent = False
                     except Exception:  # noqa: BLE001
                         pass
             # Prune ownership only for paths confirmed absent.
@@ -720,89 +767,28 @@ class AeApplicationLifecycleAdapter:
     def _observe_health(
         self, helpers: dict[str, Any]
     ) -> tuple[dict[str, Any], dict[str, Any]]:
-        """Screen-text health gate; empty/failed text is never healthy."""
-        try:
-            text = helpers["screen_text"]()
-        except Exception as exc:  # noqa: BLE001
-            raw = {
-                "observer": "ae.screen_text",
-                "observed_at": _utc_now(),
-                "observation_quality": "failed",
-                "error": str(exc),
-                "screen_text_excerpt": "",
-                "software_failure_tokens_present": False,
-            }
-            return raw, {
-                "observed": False,
-                "healthy": False,
-                "software_failure_detected": False,
-                "quality": "failed",
-            }
-        if text is None or not str(text).strip():
-            raw = {
-                "observer": "ae.screen_text",
-                "observed_at": _utc_now(),
-                "observation_quality": "empty",
-                "screen_text_excerpt": "",
-                "software_failure_tokens_present": False,
-            }
-            return raw, {
-                "observed": False,
-                "healthy": False,
-                "software_failure_detected": False,
-                "quality": "empty",
-            }
-        excerpt = str(text)[:4000]
-        lowered = excerpt.lower()
-        sf = any(tok in lowered for tok in SOFTWARE_FAILURE_TOKENS)
-        quality = "software_failure" if sf else "verified_healthy"
-        raw = {
-            "observer": "ae.screen_text",
-            "observed_at": _utc_now(),
-            "observation_quality": quality,
-            "screen_text_excerpt": excerpt,
-            "software_failure_tokens_present": sf,
-        }
-        return raw, {
-            "observed": True,
-            "healthy": not sf,
-            "software_failure_detected": sf,
-            "quality": quality,
-        }
+        """Reuse framework fail-closed screen-text health observation."""
+        return observe_screen_health(
+            helpers["screen_text"],
+            observer="ae.screen_text",
+        )
 
     def _observe_filesystem(
         self, helpers: dict[str, Any], owned: tuple[str, ...]
     ) -> tuple[dict[str, Any], tuple[str, ...]]:
-        """Probe every owned path: present / confirmed_absent / list_failed."""
-        per_path: dict[str, str] = {}
-        errors: dict[str, str] = {}
-        for path in owned:
-            state, err = self._probe_path(helpers, path)
-            per_path[path] = state
-            if err:
-                errors[path] = err
-        still = tuple(p for p in owned if per_path[p] != "absent")
-        if any(s == "present" for s in per_path.values()):
-            status = "present"
-        elif any(s == "error" for s in per_path.values()):
-            status = "list_failed"
-        elif per_path:
-            status = "confirmed_absent"
-        else:
-            status = "missing"
-        raw = {
-            "observer": "ae.amiga_list",
-            "observed_at": _utc_now(),
-            "paths": per_path,
-            "presence_status": status,
-            "errors": errors,
-        }
-        return raw, still
+        """Reuse framework fail-closed filesystem absence/presence observation."""
+        obs = observe_filesystem_paths_absent(
+            helpers["list_dir"],
+            owned,
+            observer="ae.amiga_list",
+        )
+        still = tuple(str(p) for p in obs.get("still_present") or ())
+        return obs, still
 
     def _observe_termination(
         self, *, fresh_final: bool, crash_signal: bool
     ) -> tuple[dict[str, Any], TerminationClass, bool]:
-        """Classify from fresh task + listener observation (never from claims)."""
+        """Classify from documented PMT_CLOSING + independent tasks/port state."""
         route = self.last_route
         route_ok = bool(
             route is not None
@@ -810,28 +796,49 @@ class AeApplicationLifecycleAdapter:
             and getattr(route, "oracle_ok", False)
             and getattr(route, "outcome", "") == "PASS"
         )
-        tasks_ok = False
-        ae_present = False
-        rows: list[str] = []
-        tasks_error = ""
+        tasks_obs: dict[str, Any] = {}
         deadline = time.monotonic() + max(self.task_settle_seconds, 0.0)
+        port_open = self._port_open(self.ae_listen_port)
         while True:
-            try:
-                rows = self._read_tasks()
-                tasks_ok = True
-                ae_present = any(
-                    n in str(r).lower() for r in rows for n in AE_TASK_NEEDLES
-                )
-                tasks_error = ""
-            except Exception as exc:  # noqa: BLE001
-                tasks_ok = False
-                tasks_error = str(exc)
-            if (tasks_ok and not ae_present) or time.monotonic() >= deadline:
+            tasks_obs = observe_tasks_state(
+                self._read_tasks,
+                forbidden_needles=AE_TASK_NEEDLES,
+                observer="ae.tasks",
+            )
+            port_open = self._port_open(self.ae_listen_port)
+            tasks_ok = bool(
+                tasks_obs.get("observed") and tasks_obs.get("tasks_observation_ok")
+            )
+            ae_tasks = list(tasks_obs.get("forbidden_tasks_observed") or [])
+            shell_tasks = list(tasks_obs.get("interactive_shell_tasks") or [])
+            active_cmds = list(tasks_obs.get("active_shell_commands") or [])
+            if (
+                tasks_ok
+                and not ae_tasks
+                and not shell_tasks
+                and not active_cmds
+                and not port_open
+            ) or time.monotonic() >= deadline:
                 break
             time.sleep(1.0)
-        port_open = self._port_open(self.ae_listen_port)
+
+        tasks_ok = bool(
+            tasks_obs.get("observed") and tasks_obs.get("tasks_observation_ok")
+        )
+        ae_tasks = list(tasks_obs.get("forbidden_tasks_observed") or [])
+        shell_tasks = list(tasks_obs.get("interactive_shell_tasks") or [])
+        active_cmds = list(tasks_obs.get("active_shell_commands") or [])
+        ae_present = bool(ae_tasks)
+        shell_present = bool(shell_tasks or active_cmds)
+        ack = dict(self._shutdown_ack or {})
+        ack_ok = bool(
+            self._shutdown_sent
+            and ack.get("msg_type") == PMT_CLOSING
+            and ack.get("socket_closed") is True
+        )
+
         raw = {
-            "observer": "ae.tasks+listener",
+            "observer": "ae.tasks+listener+protocol",
             "observed_at": _utc_now(),
             "rc": getattr(route, "rc", None) if route is not None else None,
             "outcome": getattr(route, "outcome", None) if route is not None else None,
@@ -840,14 +847,20 @@ class AeApplicationLifecycleAdapter:
                 getattr(route, "normalised_stdout", None) if route is not None else None
             ),
             "tasks_observation_ok": tasks_ok,
-            # Key name is the framework entailment key; it carries the AE task.
-            "echo_task_present": ae_present,
+            "task_count": int(tasks_obs.get("task_count") or 0),
+            # Key name is the framework entailment key; it carries the AE tasks.
+            "echo_task_present": ae_present or shell_present,
             "ae_task_present": ae_present,
-            "tasks_snapshot": rows[:40],
-            "tasks_error": tasks_error,
+            "ae_tasks_observed": ae_tasks,
+            "interactive_shell_tasks_observed": shell_tasks,
+            "active_shell_commands_observed": active_cmds,
+            "tasks_snapshot": list(tasks_obs.get("tasks_snapshot") or []),
+            "tasks_error": str(tasks_obs.get("tasks_error") or ""),
             "listen_port": self.ae_listen_port,
             "listen_port_open": port_open,
             "shutdown_request_delivered": self._shutdown_sent,
+            "shutdown_protocol_ack": ack,
+            "shutdown_protocol_verified": ack_ok,
             "software_failure_signal": bool(crash_signal),
             "fresh_final_observation": bool(fresh_final),
         }
@@ -855,11 +868,11 @@ class AeApplicationLifecycleAdapter:
             return raw, TerminationClass.CRASH, False
         if not tasks_ok:
             return raw, TerminationClass.UNKNOWN, False
-        if port_open or ae_present:
+        if port_open or ae_present or shell_present:
             return raw, TerminationClass.STILL_RUNNING, False
         if not route_ok:
             return raw, TerminationClass.UNKNOWN, False
-        if self._shutdown_sent:
+        if ack_ok:
             return raw, TerminationClass.ORDERLY, True
         return raw, TerminationClass.PORT_CLOSED_WITHOUT_ORDERLY, False
 
@@ -975,7 +988,10 @@ class AeApplicationLifecycleAdapter:
             startup=ok_phase(observer, startup_detail),
             readiness=ok_phase(observer, readiness_detail),
             execution=ok_phase(observer, execution_detail),
-            shutdown=ok_phase(observer, "PMT_SHUTDOWN_SERVER; listener closed")
+            shutdown=ok_phase(
+                observer,
+                "PMT_SHUTDOWN_SERVER -> PMT_CLOSING; tasks exited; listener closed",
+            )
             if shutdown_completed
             else PhaseRecord(
                 completed=False,
@@ -1126,8 +1142,16 @@ class AeApplicationLifecycleAdapter:
                 timeout=self.protocol_timeout,
             ) as client:
                 client.connect_and_ready()
-                client.shutdown_server()
-                self._shutdown_sent = True
+                ack = client.shutdown_server()
+                self._shutdown_ack = {
+                    "msg_type": int(ack.msg_type),
+                    "msg_type_hex": f"0x{ack.msg_type:08x}",
+                    "message": ack.message,
+                    "socket_closed": bool(ack.socket_closed),
+                }
+                self._shutdown_sent = bool(
+                    ack.msg_type == PMT_CLOSING and ack.socket_closed
+                )
         except Exception as exc:  # noqa: BLE001
             self._lifecycle_detail["safety_shutdown_error"] = str(exc)
         self._wait_port_closed(self.ae_listen_port, timeout=15.0)
@@ -1161,15 +1185,19 @@ class AeApplicationLifecycleAdapter:
 
     @staticmethod
     def _probe_path(helpers: dict[str, Any], path: str) -> tuple[str, str]:
-        """Return (present|absent|error, error text). Errors are never 'absent'."""
-        try:
-            helpers["list_dir"](path.rstrip("/"))
-        except Exception as exc:  # noqa: BLE001
-            text = str(exc)
-            if any(n in text.lower() for n in _ABSENT_NEEDLES):
-                return "absent", text
-            return "error", text
-        return "present", ""
+        """Reuse framework path presence probe (errors are never 'absent')."""
+        raw, _ = observe_filesystem_path(
+            helpers["list_dir"],
+            path,
+            expect_present=False,
+            observer="ae.amiga_list",
+        )
+        status = str(raw.get("presence_status") or "")
+        if status == "confirmed_absent":
+            return "absent", str(raw.get("error") or "")
+        if status == "present":
+            return "present", ""
+        return "error", str(raw.get("error") or status or "list_failed")
 
     def _read_tasks(self) -> list[str]:
         self._before_contact()
@@ -1198,7 +1226,7 @@ class AeApplicationLifecycleAdapter:
 
     def _open_channel(self, timeout: float = 60.0):
         self._env()
-        if str(self.amigent_src) not in sys.path:
+        if self.amigent_src is not None and str(self.amigent_src) not in sys.path:
             sys.path.insert(0, str(self.amigent_src))
         from amigent import safety
         from amigent.channel import AmigaChannel
@@ -1232,7 +1260,7 @@ class AeApplicationLifecycleAdapter:
 
     def _bind_channel_helpers(self, *, screen: bool) -> dict[str, Any]:
         self._env()
-        if str(self.amigent_src) not in sys.path:
+        if self.amigent_src is not None and str(self.amigent_src) not in sys.path:
             sys.path.insert(0, str(self.amigent_src))
         from amigent import safety, screentext
         from amigent.amigentd import Amigentd
@@ -1417,7 +1445,7 @@ def _factory(options: Mapping[str, Any]) -> AeApplicationLifecycleAdapter:
 
     opts = dict(options)
     key = resolve_path_option(opts, "key_path").read_text(encoding="utf-8").strip()
-    amigent_src = resolve_path_option(opts, "amigent_src")
+    amigent_src = resolve_path_option(opts, "amigent_src") if opts.get("amigent_src") else None
 
     def opt_path(name: str) -> Path | None:
         return resolve_path_option(opts, name) if opts.get(name) else None

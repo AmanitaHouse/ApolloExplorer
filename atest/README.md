@@ -1,26 +1,27 @@
-# ApolloExplorer × ATestFramework 0.1.0rc1 — independent consumer
+# ApolloExplorer × ATestFramework — independent consumer
 
-ApolloExplorer-owned `atest/` directory. Installs the **published** developer
-preview package; keeps suites, oracles, evidence and disposition **outside**
-the ATestFramework repository.
+ApolloExplorer-owned `atest/` directory. Consumes an **installed**
+`atestframework` package pinned to a specific reviewed commit; keeps suites,
+oracles, evidence and disposition **outside** the ATestFramework repository.
 
 ## Bounds (ratified objective)
 
 - Disposable AmigaOS before any physical ApolloOS (physical contact: **out of scope**).
-- No unrestricted EXEC; no framework modifications; no catalogue expansion.
-- Consumer-specific protocol knowledge stays in this tree (`protocol/`, extensions).
-- Where the published framework cannot support an operation, **record the
-  limitation** — do not silently bypass lifecycle or safety controls.
+- No unrestricted EXEC; no hardcoded `ATestFramework/src` source-tree imports.
+- Consumer-specific protocol knowledge stays in this tree (`protocol/`, extensions,
+  `ae_application_lifecycle_adapter.py`).
+- Legacy `ae_disposable_lifecycle` (`ae_lifecycle_adapter.py` + `targets/disposable_lifecycle.json`)
+  is **disabled** after run `b70adab4` rejection (retained as historical evidence only).
 
 ## Quick start
 
 ```bash
 cd atest
 python3 -m venv .venv
-source .venv/bin/activate          # Windows WSL: same
+source .venv/bin/activate          # Windows: .venv-win\Scripts\Activate.ps1
 python -m pip install -U pip
-python -m pip install "git+https://github.com/AmanitaHouse/ATestFramework.git@v0.1.0rc1"
-python tools/run_adoption.py
+python -m pip install "git+https://github.com/AmanitaHouse/ATestFramework.git@efae401eadb2113c0fa0c635186d8c4b2c927add"
+python tools/run_ae_lifecycle_adoption.py
 ```
 
 Or run stages individually:

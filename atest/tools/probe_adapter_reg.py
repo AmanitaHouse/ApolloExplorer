@@ -11,5 +11,13 @@ from atestframework.adapt.registry import clear_adapter_registry, list_adapters
 clear_adapter_registry()
 ensure_builtin_adapters(force=True)
 import ae_lifecycle_adapter  # noqa: F401
+import ae_application_lifecycle_adapter  # noqa: F401
 
-print(list_adapters())
+adapters = list_adapters()
+print(adapters)
+assert "ae_disposable_lifecycle" not in adapters, (
+    "rejected legacy ae_disposable_lifecycle must remain disabled"
+)
+assert "ae_application_lifecycle" in adapters, (
+    "ae_application_lifecycle must be registered"
+)

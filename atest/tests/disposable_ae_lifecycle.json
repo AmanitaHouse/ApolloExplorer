@@ -1,10 +1,13 @@
 {
   "id": "ae.disposable.lifecycle",
-  "description": "Genuine disposable AmigaOS AE lifecycle via consumer register_adapter (confined Shell-route admission). DIR/shutdown/reclaim oracles are enforced inside the consumer adapter (validate.py locks assertions to ATEST_APP_OK).",
+  "disabled": true,
+  "historical_evidence_only": true,
+  "disabled_reason": "Rejected after run b70adab4; confined micro-app vehicle (observe_confined_shell_app + ATEST_APP_OK) is retired for AE daemon lifecycle acceptance. Superseded by ae_application_lifecycle / lifecycle.ae.disposable.minimal (ADR-0013).",
+  "description": "DISABLED legacy disposable AE lifecycle definition (preserved for b70adab4 rejection record only).",
   "environment": "workbench",
   "required_capabilities": [
+    "ae.disposable_lifecycle.disabled_legacy",
     "obs.confined_shell_app",
-    "ae.disposable_lifecycle",
     "sim.baseline"
   ],
   "resources": {
