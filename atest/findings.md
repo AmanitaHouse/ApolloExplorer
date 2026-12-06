@@ -3,7 +3,9 @@
 > **Assessment milestone:** `adoption_complete_with_findings` (wiring only)  
 > **Claimed genuine PASS (`b70adab4`):** **REJECTED** — operator Software Failure
 > `#80000008` + acceptance-contract defects  
-> **Stop:** framework deficiency `DAEMON_LIFECYCLE_ACCEPTANCE_CONTRACT`
+> **Update:** Framework `lifecycle.application` (ADR-0013 / PR #35) addresses
+> `DAEMON_LIFECYCLE_ACCEPTANCE_CONTRACT` for consumer adoption; AE integration
+> in progress under `APOLLOEXPLORER_DISPOSABLE_LIFECYCLE_ADOPTION`.
 
 ## Independently verified
 
@@ -20,6 +22,9 @@ Operator observed Software Failure `#80000008` on disposable WinUAE.
 Investigation: `docs/b70adab4-pass-rejection-and-crash-investigation.md`.
 Strong infrastructure hypothesis: launcher closes `NIL:` handles after
 `SystemTags(..., SYS_Asynch, TRUE)` — classic async handle ownership fault.
+**Corrected** in `native/ae_lifecycle_launcher.c` (no parent `Close` after
+successful async launch). Re-demonstration remains blocked on Shell-route
+Execute Return delivery — see `docs/ae-lifecycle-adoption-progress.md`.
 ApolloExplorerSrv root cause is **not assumed**.
 
 ## F1 — `ADMIT_CONSUMER_BEHAVIOURAL_OWNERSHIP`

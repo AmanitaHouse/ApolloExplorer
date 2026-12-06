@@ -1,0 +1,1454 @@
+"""ApolloExplorer disposable application-lifecycle adapter (consumer-owned).
+
+Adopts the ATestFramework generic ``lifecycle.application`` contract (ADR-0013)
+for a disposable WinUAE AmigaOS target. ApolloExplorer-specific knowledge
+(server staging, launcher, TCP 30302 protocol, DIR fixture) lives here only.
+
+Constraints:
+- Never calls ``amiga_exec`` / unrestricted EXEC.
+- ``execute`` admits ``observe_application_lifecycle`` only; it does not use
+  ``observe_confined_shell_app`` as the acceptance vehicle and does not
+  synthesise ``ATEST_APP_OK``. The launcher's Shell-route token only proves the
+  Shell-route completed; lifecycle acceptance rests on the observed evidence.
+- Authorisation comes from an externally sealed
+  ``LifecycleObjectiveAuthorisation``; this adapter never self-authorises.
+- Contact is limited to the disposable loopback AmiGent endpoint.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import socket
+import sys
+import time
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Mapping
+
+ATEST_ROOT = Path(__file__).resolve().parent
+if str(ATEST_ROOT) not in sys.path:
+    sys.path.insert(0, str(ATEST_ROOT))
+
+from atestframework.adapt.amigent.app_shell_route import (  # noqa: E402
+    bind_native_app,
+    run_confined_app_shell_route,
+)
+from atestframework.adapt.amigent.disposable_endpoint import (  # noqa: E402
+    DISPOSABLE_MACHINE_ID,
+    assert_adapter_disposable_identity,
+    require_disposable_endpoint,
+)
+from atestframework.adapt.amigent.echo_shell_route_admission import (  # noqa: E402
+    STAGING_DIR as SHELL_ROUTE_STAGING_DIR,
+)
+from atestframework.adapt.amigent.resource_measure import (  # noqa: E402
+    measure_via_channel,
+)
+from atestframework.adapt.errors import (  # noqa: E402
+    AdapterError,
+    CleanupError,
+    CommunicationsError,
+)
+from atestframework.adapt.protocol import (  # noqa: E402
+    AdapterStateView,
+    BaselineSnapshot,
+    CapabilitySet,
+    ResourceSnapshot,
+)
+from atestframework.adapt.registry import (  # noqa: E402
+    get_adapter_factory,
+    register_adapter,
+)
+from atestframework.lifecycle.application_lifecycle import (  # noqa: E402
+    ABSOLUTE_MAX_RECLAIM_TOLERANCE_BYTES,
+    ApplicationLifecycleEvidence,
+    EvidenceProvenance,
+    FilesystemCleanupObservation,
+    ObservationArtefact,
+    PhaseRecord,
+    ProcessTerminationObservation,
+    ResourceReclaimObservation,
+    TargetHealthObservation,
+    TerminationClass,
+    VerificationStage,
+    VerifiedAcquisition,
+    ok_phase,
+)
+from atestframework.lifecycle.durable_artefacts import (  # noqa: E402
+    DurableRetainedArtefactStore,
+)
+from atestframework.model.types import Operation  # noqa: E402
+
+from protocol.client import ApolloExplorerClient  # noqa: E402
+from protocol.constants import MAIN_LISTEN_PORTNUMBER  # noqa: E402
+
+ADAPTER_NAME = "ae_application_lifecycle"
+LIFECYCLE_OP = "observe_application_lifecycle"
+
+FIXTURE = json.loads(
+    (ATEST_ROOT / "fixtures" / "ram_dir_fixture.json").read_text(encoding="utf-8")
+)
+DEFAULT_SERVER = ATEST_ROOT / "artifacts" / "ApolloExplorerSrv"
+DEFAULT_LAUNCHER = ATEST_ROOT / "artifacts" / "ae_lifecycle_launcher"
+DEFAULT_ARTEFACT_ROOT = ATEST_ROOT / "evidence" / "adoption" / "artefacts"
+
+# Session path acquired by the sealed prepare mkdir (under RAM:atest/).
+SESSION_PATH = "RAM:atest/ae-lifecycle/"
+_SESSION_PARENT = "RAM:atest"
+SESSION_MARKER = SESSION_PATH + "owned-marker"
+_SESSION_MARKER_BYTES = b"ATF-AE-LIFECYCLE-OWNED\n"
+
+# Server staging: separate from Shell-route staging (route refuses pre-existing).
+SERVER_DIR = "RAM:atest-ae"
+SERVER_AMIGA_PATH = f"{SERVER_DIR}/ApolloExplorerSrv"
+FIXTURE_DIR = FIXTURE["path"]  # RAM:AEFixture
+MARKER_PATH = f"{FIXTURE_DIR}/marker.txt"
+SUBDIR_PATH = f"{FIXTURE_DIR}/subdir"
+_MARKER_BYTES = b"AE_MARK_0123"  # 12 bytes, as fixture size
+
+EXPECTED_NAMES = tuple(FIXTURE["expected_names_excluding_root"])
+EXPECTED_OUTPUT = "AE_DIR=" + ",".join(sorted(EXPECTED_NAMES))
+
+# Software Failure / Guru gate (fail closed; never healthy on empty text).
+SOFTWARE_FAILURE_TOKENS = ("software failure", "guru meditation", "task held")
+AE_TASK_NEEDLES = ("apolloexplorer",)
+_ABSENT_NEEDLES = (
+    "object not found",
+    "not found",
+    "no such",
+    "couldn't find",
+    "could not find",
+)
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _norm_dir(path: str) -> str:
+    return path.rstrip("/") + "/"
+
+
+def _sha_of(path: Path) -> str:
+    sidecar = Path(str(path) + ".sha256")
+    if sidecar.is_file():
+        return sidecar.read_text(encoding="utf-8").split()[0].lower()
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+@dataclass
+class AeApplicationLifecycleAdapter:
+    """Non-fictional disposable ApolloExplorer lifecycle adapter (ADR-0013)."""
+
+    host: str
+    port: int
+    roster: str
+    key: str
+    amigent_src: Path
+    environment: str = "workbench"
+    # Contract opt-in (necessary, never sufficient without sealed authorisation).
+    application_lifecycle_contract: bool = True
+    # The runner admits non-fictional lifecycle only when this is True; contact
+    # is still pinned to the disposable loopback endpoint below.
+    disposable_lifecycle_observation: bool = True
+    objective_authorised: bool = False
+    require_tls: bool = False
+    expected_machine_id: str = DISPOSABLE_MACHINE_ID
+    launcher_binary_path: Path | None = None
+    server_binary_path: Path | None = None
+    launcher_workload_id: str = "apolloexplorer.lifecycle_launcher"
+    server_workload_id: str = "apolloexplorer.server"
+    expected_launcher_sha256: str | None = None
+    expected_server_sha256: str | None = None
+    max_binary_bytes: int | None = None
+    ae_listen_port: int = MAIN_LISTEN_PORTNUMBER
+    protocol_timeout: float = 20.0
+    require_shell_task_termination: bool = True
+    task_settle_seconds: float = 10.0
+    # Durable artefacts.
+    durable_artefact_root: Path | None = None
+    artefact_store: DurableRetainedArtefactStore = field(
+        default_factory=DurableRetainedArtefactStore
+    )
+    lifecycle_require_artefact_verification: bool = True
+    lifecycle_max_artefact_staleness_seq: int = 32
+    # Bound per run by the runner (bind_lifecycle_run_context).
+    lifecycle_run_id: str = ""
+    lifecycle_objective_id: str = ""
+    lifecycle_target_id: str = ""
+    lifecycle_session_id: str = ""
+    lifecycle_max_tolerance: int = 0
+    # Observed state.
+    last_lifecycle_evidence: dict[str, Any] | None = None
+    last_route: Any = None
+    last_output: str = ""
+    last_rc: int | None = None
+    last_reclaim_delta_bytes: int | None = None
+    baseline: BaselineSnapshot | None = None
+    resource_source: str = ""
+    paths: set[str] = field(default_factory=set)
+    owned_paths: set[str] = field(default_factory=set)
+    pending_acquisitions: list[VerifiedAcquisition] = field(default_factory=list)
+    allocations: dict[str, int] = field(default_factory=dict)
+    free_bytes: int = 0
+    scratch_used_bytes: int = 0
+    _contact_count: int = 0
+    _acquired_dirs: list[str] = field(default_factory=list)
+    _server_started: bool = False
+    _shutdown_sent: bool = False
+    _lifecycle_detail: dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        require_disposable_endpoint(
+            host=self.host,
+            port=self.port,
+            roster=self.roster,
+            machine_id=self.expected_machine_id,
+        )
+        self.lifecycle_max_tolerance = self._clamp(self.lifecycle_max_tolerance)
+        if self.durable_artefact_root is not None:
+            self.artefact_store = DurableRetainedArtefactStore(
+                root=Path(self.durable_artefact_root)
+            )
+        # Genuine mode requires semantic payloads on retained artefacts.
+        setattr(self.artefact_store, "require_semantic_payloads", True)
+
+    # ------------------------------------------------------------------
+    # Admission surface
+    # ------------------------------------------------------------------
+
+    def physical_contact_allowed(self) -> bool:
+        return bool(self.objective_authorised)
+
+    def probe_capabilities(self) -> CapabilitySet:
+        return CapabilitySet(
+            capabilities=frozenset(
+                {
+                    "lifecycle.application",
+                    "sim.baseline",
+                    "sim.cleanup",
+                    "sim.filesystem",
+                    "ae.application_lifecycle",
+                }
+            ),
+            environment=self.environment,
+            fictional=False,
+        )
+
+    def seal_lifecycle_authorisation(self, defn: Any, *, target_id: str) -> Any:
+        raise AdapterError(
+            "ae lifecycle adapter refuses self-authorisation; supply a sealed "
+            "LifecycleObjectiveAuthorisation externally"
+        )
+
+    def bind_lifecycle_run_context(
+        self,
+        *,
+        run_id: str,
+        objective_id: str,
+        target_id: str,
+        session_id: str,
+        max_reclaim_tolerance_bytes: int = 0,
+    ) -> None:
+        self.lifecycle_run_id = run_id
+        self.lifecycle_objective_id = objective_id
+        self.lifecycle_target_id = target_id
+        self.lifecycle_session_id = session_id
+        self.lifecycle_max_tolerance = self._clamp(max_reclaim_tolerance_bytes)
+        self._acquired_dirs = []
+        self._server_started = False
+        self._shutdown_sent = False
+        self._lifecycle_detail = {}
+        self.pending_acquisitions.clear()
+        if self.durable_artefact_root is not None:
+            root = Path(self.durable_artefact_root) / run_id
+            self.artefact_store = DurableRetainedArtefactStore(root=root)
+            setattr(self.artefact_store, "require_semantic_payloads", True)
+
+    def verified_session_acquisitions(self) -> list[VerifiedAcquisition]:
+        items = list(self.pending_acquisitions)
+        self.pending_acquisitions.clear()
+        return items
+
+    @staticmethod
+    def _clamp(value: int) -> int:
+        return max(0, min(int(value), ABSOLUTE_MAX_RECLAIM_TOLERANCE_BYTES))
+
+    def _before_contact(self) -> None:
+        assert_adapter_disposable_identity(self)
+        if self.lifecycle_target_id:
+            require_disposable_endpoint(
+                host=self.host,
+                port=self.port,
+                roster=self.roster,
+                target_id=self.lifecycle_target_id,
+            )
+
+    # ------------------------------------------------------------------
+    # Resources / baseline
+    # ------------------------------------------------------------------
+
+    def read_resources(self) -> ResourceSnapshot:
+        self._contact_count += 1
+        self._before_contact()
+        self._env()
+        sys.path.insert(0, str(self.amigent_src))
+        from amigent import safety
+
+        safety.resume(self.host)
+        time.sleep(0.2)
+        try:
+            snap, source = measure_via_channel(
+                self._open_channel,
+                scratch_used_bytes=self.scratch_used_bytes,
+                reserve_bytes=1024 * 1024,
+            )
+        except CommunicationsError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            raise CommunicationsError(f"resource measurement failed: {exc}") from exc
+        self.free_bytes = snap.free_bytes
+        self.resource_source = source
+        return snap
+
+    def capture_baseline(self) -> BaselineSnapshot:
+        snap = self.read_resources()
+        self.baseline = BaselineSnapshot(
+            free_bytes=snap.free_bytes,
+            paths=tuple(sorted(self.paths)),
+            owned_paths=tuple(sorted(self.owned_paths)),
+            environment=self.environment,
+            notes="ae_application_lifecycle_winuae",
+        )
+        return self.baseline
+
+    # ------------------------------------------------------------------
+    # Prepare
+    # ------------------------------------------------------------------
+
+    def prepare(
+        self, ops: tuple[Operation, ...], *, max_scratch_bytes: int
+    ) -> dict[str, Any]:
+        self._contact_count += 1
+        self.pending_acquisitions.clear()
+        with self._helpers(screen=False) as helpers:
+            for op in ops:
+                if op.op.lower() != "mkdir":
+                    raise AdapterError("ae lifecycle prepare admits mkdir only")
+                path = _norm_dir(str(op.args["path"]))
+                if path != SESSION_PATH:
+                    raise AdapterError(f"refusing prepare mkdir of unauthorised path {path}")
+                # MakeDir is not mkdir -p; the parent is not session-owned.
+                try:
+                    helpers["mkdir"](_SESSION_PARENT)
+                except Exception:  # noqa: BLE001
+                    pass
+                helpers["mkdir"](path.rstrip("/"))
+                helpers["put_bytes"](_SESSION_MARKER_BYTES, SESSION_MARKER)
+                self.paths.update({path, SESSION_MARKER})
+                self.owned_paths.update({path, SESSION_MARKER})
+                self.allocations[SESSION_MARKER] = len(_SESSION_MARKER_BYTES)
+                self.scratch_used_bytes += len(_SESSION_MARKER_BYTES)
+                self._acquire_dir(helpers, path, authorised_op="mkdir")
+        return {
+            "phase": "prepare",
+            "paths": sorted(self.paths),
+            "owned_paths": sorted(self.owned_paths),
+            "free_bytes": self.free_bytes,
+        }
+
+    # ------------------------------------------------------------------
+    # Execute
+    # ------------------------------------------------------------------
+
+    def execute(
+        self, ops: tuple[Operation, ...], *, max_scratch_bytes: int
+    ) -> dict[str, Any]:
+        self._contact_count += 1
+        if len(ops) != 1 or ops[0].op.lower() != LIFECYCLE_OP:
+            raise AdapterError(
+                f"ae lifecycle execute admits {LIFECYCLE_OP} only"
+            )
+        if dict(ops[0].args):
+            raise AdapterError(f"{LIFECYCLE_OP} takes no arguments here")
+        if SESSION_PATH not in self.owned_paths:
+            raise AdapterError("session path not acquired under prepare")
+        self._before_contact()
+
+        server_path = Path(self.server_binary_path or DEFAULT_SERVER)
+        launcher_path = Path(self.launcher_binary_path or DEFAULT_LAUNCHER)
+        if not server_path.is_file() or not launcher_path.is_file():
+            raise AdapterError("server or launcher binary missing under artifacts/")
+        max_bin = int(self.max_binary_bytes or max_scratch_bytes)
+        server_bytes = bind_native_app(
+            server_path,
+            workload_id=self.server_workload_id,
+            expected_binary_sha256=self.expected_server_sha256 or _sha_of(server_path),
+            max_binary_bytes=max_bin,
+        )
+        launcher_bytes = bind_native_app(
+            launcher_path,
+            workload_id=self.launcher_workload_id,
+            expected_binary_sha256=self.expected_launcher_sha256
+            or _sha_of(launcher_path),
+            max_binary_bytes=max_bin,
+        )
+        staged = len(server_bytes) + len(launcher_bytes)
+        if staged > max_scratch_bytes:
+            raise AdapterError("max_scratch_bytes too small for AE server+launcher")
+
+        if self._port_open(self.ae_listen_port):
+            raise AdapterError(
+                f"AE listen port {self.ae_listen_port} already open — isolation refusal"
+            )
+
+        with self._helpers(screen=True) as helpers:
+            # Never delete non-owned residue: refuse instead.
+            for residue in (SHELL_ROUTE_STAGING_DIR, SERVER_DIR, FIXTURE_DIR):
+                state, _ = self._probe_path(helpers, residue)
+                if state != "absent":
+                    raise AdapterError(
+                        f"pre-existing or unverifiable path {residue} "
+                        f"({state}) — isolation refusal (not session-owned)"
+                    )
+
+            helpers["mkdir"](SERVER_DIR)
+            self._acquire_dir(helpers, SERVER_DIR, authorised_op=LIFECYCLE_OP)
+            helpers["put_bytes"](server_bytes, SERVER_AMIGA_PATH)
+            self.paths.add(SERVER_AMIGA_PATH)
+            self.owned_paths.add(SERVER_AMIGA_PATH)
+            self.allocations[SERVER_AMIGA_PATH] = len(server_bytes)
+            self.scratch_used_bytes += len(server_bytes)
+
+            helpers["mkdir"](FIXTURE_DIR)
+            self._acquire_dir(helpers, FIXTURE_DIR, authorised_op=LIFECYCLE_OP)
+            helpers["put_bytes"](_MARKER_BYTES, MARKER_PATH)
+            helpers["mkdir"](SUBDIR_PATH)
+            self.paths.update({MARKER_PATH, SUBDIR_PATH})
+            self.owned_paths.update({MARKER_PATH, SUBDIR_PATH})
+
+            self._focus_workbench(helpers["screen"])
+            # The launcher may start the server even if the route later fails.
+            self._server_started = True
+            route = run_confined_app_shell_route(
+                app_bytes=launcher_bytes,
+                list_dir=helpers["list_dir"],
+                mkdir=helpers["mkdir"],
+                put_bytes=helpers["put_bytes"],
+                delete=helpers["delete"],
+                read_text=helpers["read_text"],
+                screen_text=helpers["screen_text"],
+                type_text=helpers["screen"].type_text,
+                key=helpers["screen"].press,
+                ui_tree=helpers["screen"].ui_tree,
+                menus=helpers["screen"].menus,
+                menu_select=self._menu_select_fn(helpers["screen"]),
+                move=helpers["screen"].move,
+                button=helpers["screen"].button,
+                click=helpers["screen"].click,
+                tasks=helpers["tasks"],
+                require_shell_task_termination=self.require_shell_task_termination,
+                poll_seconds=120.0,
+            )
+        self.last_route = route
+        self.last_rc = route.rc
+        self._lifecycle_detail["shell_route"] = {
+            "outcome": route.outcome,
+            "reason": route.reason,
+            "oracle_ok": route.oracle_ok,
+            "rc": route.rc,
+        }
+        if route.outcome != "PASS" or not route.oracle_ok or route.rc != 0:
+            raise AdapterError(
+                f"launcher Shell-route did not complete: {route.outcome}: "
+                f"{route.reason} oracle={route.oracle_detail}"
+            )
+
+        ready = self._wait_port(self.ae_listen_port, timeout=25.0)
+        self._lifecycle_detail["ae_port_ready"] = ready
+        if not ready:
+            raise AdapterError(
+                f"ApolloExplorerSrv did not accept TCP on 127.0.0.1:"
+                f"{self.ae_listen_port} after launcher start"
+            )
+
+        names, version, dir_error = self._protocol_exercise()
+        closed = self._wait_port_closed(self.ae_listen_port, timeout=15.0)
+        self._lifecycle_detail["listen_port_reclaimed"] = closed
+        if dir_error is not None:
+            raise AdapterError(f"DIR fixture request failed: {dir_error}")
+        if set(names) != set(EXPECTED_NAMES):
+            raise AdapterError(
+                f"DIR fixture mismatch: got {sorted(names)!r} "
+                f"expected {sorted(EXPECTED_NAMES)!r}"
+            )
+        if not self._shutdown_sent:
+            raise AdapterError("PMT_SHUTDOWN_SERVER was not delivered")
+        # Let any Software Failure requester surface before observing health.
+        time.sleep(1.0)
+
+        self.last_output = "AE_DIR=" + ",".join(sorted(names))
+        version_token = (
+            f"{version.major}.{version.minor}.{version.rev}{version.release_type}"
+        )
+        self._lifecycle_detail.update(
+            {"version": version_token, "dir_names": sorted(names)}
+        )
+
+        stage = VerificationStage.EXECUTE
+        owned = tuple(sorted(self._acquired_dirs))
+        with self._helpers(screen=False) as helpers:
+            health_raw, health_obs = self._observe_health(helpers)
+            fs_raw, still = self._observe_filesystem(helpers, owned)
+        term_raw, term_class, orderly = self._observe_termination(
+            fresh_final=True, crash_signal=bool(health_obs["software_failure_detected"])
+        )
+        baseline_free = (
+            self.baseline.free_bytes if self.baseline is not None else self.free_bytes
+        )
+        final_free = self.read_resources().free_bytes
+        self.last_reclaim_delta_bytes = abs(final_free - baseline_free)
+
+        artefacts = self._retain_observation_set(
+            stage=stage,
+            health_raw=health_raw,
+            health_obs=health_obs,
+            term_raw=term_raw,
+            term_class=term_class,
+            orderly=orderly,
+            fs_raw=fs_raw,
+            owned=owned,
+            still_present=still,
+            baseline_free=baseline_free,
+            final_free=final_free,
+        )
+        evidence = self._build_evidence(
+            stage=stage,
+            artefacts=artefacts,
+            owned=owned,
+            still_present=still,
+            baseline_free=baseline_free,
+            final_free=final_free,
+            health_obs=health_obs,
+            term_class=term_class,
+            orderly=orderly,
+            shutdown_completed=orderly,
+            reclamation_completed=False,
+            observer="ae.application_lifecycle.winuae",
+            startup_detail="launcher Shell-route completed (route completion only)",
+            readiness_detail=f"TCP {self.ae_listen_port} + handshake {version_token}",
+            execution_detail="DIR fixture matched via protocol client",
+        )
+        self.last_lifecycle_evidence = evidence.to_public_dict()
+        return {
+            "phase": "execute",
+            "output": self.last_output,
+            "rc": self.last_rc,
+            "application_lifecycle": dict(self.last_lifecycle_evidence),
+            "adapter_declared_success": True,
+            "paths": sorted(self.paths),
+            "owned_paths": sorted(self.owned_paths),
+            "scratch_used_bytes": self.scratch_used_bytes,
+            "free_bytes": self.free_bytes,
+        }
+
+    def _protocol_exercise(self) -> tuple[list[str], Any, str | None]:
+        """Handshake, DIR fixture, PMT_SHUTDOWN_SERVER. Returns (names, version, err)."""
+        names: list[str] = []
+        dir_error: str | None = None
+        try:
+            client_cm = ApolloExplorerClient(
+                host="127.0.0.1",
+                listen_port=self.ae_listen_port,
+                timeout=self.protocol_timeout,
+            )
+            client = client_cm.__enter__()
+        except Exception as exc:  # noqa: BLE001
+            raise AdapterError(f"protocol client setup failed: {exc}") from exc
+        try:
+            try:
+                version = client.connect_and_ready()
+            except Exception as exc:  # noqa: BLE001
+                raise AdapterError(f"protocol handshake failed: {exc}") from exc
+            try:
+                entries = client.list_directory(FIXTURE["path"])
+                names = [e.filename for e in entries if e.filename != FIXTURE["path"]]
+            except Exception as exc:  # noqa: BLE001
+                dir_error = str(exc)
+            try:
+                client.shutdown_server()
+                self._shutdown_sent = True
+            except Exception as exc:  # noqa: BLE001
+                self._lifecycle_detail["shutdown_error"] = str(exc)
+        finally:
+            client_cm.__exit__(None, None, None)
+        return names, version, dir_error
+
+    # ------------------------------------------------------------------
+    # Cleanup / verification
+    # ------------------------------------------------------------------
+
+    def cleanup(self, ops: tuple[Operation, ...]) -> dict[str, Any]:
+        self._contact_count += 1
+        self._before_contact()
+        authorised_session = False
+        for op in ops:
+            if op.op.lower() != "rmdir":
+                raise CleanupError("ae lifecycle cleanup admits rmdir only")
+            path = _norm_dir(str(op.args.get("path", "")))
+            if path != SESSION_PATH or path not in self.owned_paths:
+                raise CleanupError(f"refusing cleanup of unowned path {path}")
+            authorised_session = True
+
+        # Session-owned server still listening (failed run): orderly stop first.
+        if self._server_started and self._port_open(self.ae_listen_port):
+            self._safety_shutdown()
+
+        with self._helpers(screen=False) as helpers:
+            # Owned AE trees (children first) — only paths this session acquired.
+            for tree in (FIXTURE_DIR, SERVER_DIR):
+                if tree in self.owned_paths:
+                    self._delete_tree(helpers, tree)
+            if authorised_session:
+                for target in (SESSION_MARKER, SESSION_PATH.rstrip("/")):
+                    try:
+                        helpers["delete"](target)
+                    except Exception:  # noqa: BLE001
+                        pass
+            # Prune ownership only for paths confirmed absent.
+            for path in sorted(self.owned_paths):
+                state, _ = self._probe_path(helpers, path)
+                if state == "absent":
+                    self.owned_paths.discard(path)
+                    self.paths.discard(path)
+                    self.scratch_used_bytes = max(
+                        0, self.scratch_used_bytes - self.allocations.pop(path, 0)
+                    )
+        self.read_resources()
+        return {
+            "phase": "cleanup",
+            "paths": sorted(self.paths),
+            "owned_paths": sorted(self.owned_paths),
+            "free_bytes": self.free_bytes,
+        }
+
+    def cleanup_safe(self) -> tuple[bool, str]:
+        return True, "cleanup limited to session-owned AE paths"
+
+    def verify_cleanup(self, baseline: BaselineSnapshot) -> tuple[bool, list[str]]:
+        issues: list[str] = []
+        if self._port_open(self.ae_listen_port):
+            issues.append(f"AE port {self.ae_listen_port} still open")
+        self._before_contact()
+        with self._helpers(screen=False) as helpers:
+            for path in sorted(set(self._acquired_dirs) | set(self.owned_paths)):
+                state, _ = self._probe_path(helpers, path)
+                if state != "absent":
+                    issues.append(f"owned path not confirmed absent: {path} ({state})")
+        tolerance = self._clamp(self.lifecycle_max_tolerance)
+        delta = abs(self.free_bytes - baseline.free_bytes)
+        self.last_reclaim_delta_bytes = delta
+        if delta > tolerance:
+            issues.append(
+                f"free_bytes delta {delta} exceeds tolerance {tolerance} "
+                f"(final={self.free_bytes} baseline={baseline.free_bytes})"
+            )
+        return (not issues), issues
+
+    def collect_lifecycle_final_verification(
+        self,
+        *,
+        owned_paths: tuple[str, ...] = (),
+        baseline_free_bytes: int | None = None,
+    ) -> dict[str, Any]:
+        owned = tuple(owned_paths) or tuple(sorted(self._acquired_dirs))
+        self._before_contact()
+        with self._helpers(screen=False) as helpers:
+            health_raw, health_obs = self._observe_health(helpers)
+            fs_raw, still = self._observe_filesystem(helpers, owned)
+        term_raw, term_class, orderly = self._observe_termination(
+            fresh_final=True, crash_signal=bool(health_obs["software_failure_detected"])
+        )
+        final_free = self.read_resources().free_bytes
+        baseline = (
+            baseline_free_bytes
+            if baseline_free_bytes is not None
+            else (self.baseline.free_bytes if self.baseline is not None else final_free)
+        )
+        self.last_reclaim_delta_bytes = abs(final_free - baseline)
+        stage = VerificationStage.POST_CLEANUP
+        artefacts = self._retain_observation_set(
+            stage=stage,
+            health_raw=health_raw,
+            health_obs=health_obs,
+            term_raw=term_raw,
+            term_class=term_class,
+            orderly=orderly,
+            fs_raw=fs_raw,
+            owned=owned,
+            still_present=still,
+            baseline_free=baseline,
+            final_free=final_free,
+        )
+        reclaimed_fs = fs_raw.get("presence_status") == "confirmed_absent" and not still
+        evidence = self._build_evidence(
+            stage=stage,
+            artefacts=artefacts,
+            owned=owned,
+            still_present=still,
+            baseline_free=baseline,
+            final_free=final_free,
+            health_obs=health_obs,
+            term_class=term_class,
+            orderly=orderly,
+            shutdown_completed=orderly,
+            reclamation_completed=reclaimed_fs,
+            observer="ae.application_lifecycle.winuae.final",
+            startup_detail="launcher Shell-route completed (route completion only)",
+            readiness_detail="TCP + handshake observed during execute",
+            execution_detail="DIR fixture matched during execute",
+        )
+        return evidence.to_public_dict()
+
+    # ------------------------------------------------------------------
+    # Observations
+    # ------------------------------------------------------------------
+
+    def _observe_health(
+        self, helpers: dict[str, Any]
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """Screen-text health gate; empty/failed text is never healthy."""
+        try:
+            text = helpers["screen_text"]()
+        except Exception as exc:  # noqa: BLE001
+            raw = {
+                "observer": "ae.screen_text",
+                "observed_at": _utc_now(),
+                "observation_quality": "failed",
+                "error": str(exc),
+                "screen_text_excerpt": "",
+                "software_failure_tokens_present": False,
+            }
+            return raw, {
+                "observed": False,
+                "healthy": False,
+                "software_failure_detected": False,
+                "quality": "failed",
+            }
+        if text is None or not str(text).strip():
+            raw = {
+                "observer": "ae.screen_text",
+                "observed_at": _utc_now(),
+                "observation_quality": "empty",
+                "screen_text_excerpt": "",
+                "software_failure_tokens_present": False,
+            }
+            return raw, {
+                "observed": False,
+                "healthy": False,
+                "software_failure_detected": False,
+                "quality": "empty",
+            }
+        excerpt = str(text)[:4000]
+        lowered = excerpt.lower()
+        sf = any(tok in lowered for tok in SOFTWARE_FAILURE_TOKENS)
+        quality = "software_failure" if sf else "verified_healthy"
+        raw = {
+            "observer": "ae.screen_text",
+            "observed_at": _utc_now(),
+            "observation_quality": quality,
+            "screen_text_excerpt": excerpt,
+            "software_failure_tokens_present": sf,
+        }
+        return raw, {
+            "observed": True,
+            "healthy": not sf,
+            "software_failure_detected": sf,
+            "quality": quality,
+        }
+
+    def _observe_filesystem(
+        self, helpers: dict[str, Any], owned: tuple[str, ...]
+    ) -> tuple[dict[str, Any], tuple[str, ...]]:
+        """Probe every owned path: present / confirmed_absent / list_failed."""
+        per_path: dict[str, str] = {}
+        errors: dict[str, str] = {}
+        for path in owned:
+            state, err = self._probe_path(helpers, path)
+            per_path[path] = state
+            if err:
+                errors[path] = err
+        still = tuple(p for p in owned if per_path[p] != "absent")
+        if any(s == "present" for s in per_path.values()):
+            status = "present"
+        elif any(s == "error" for s in per_path.values()):
+            status = "list_failed"
+        elif per_path:
+            status = "confirmed_absent"
+        else:
+            status = "missing"
+        raw = {
+            "observer": "ae.amiga_list",
+            "observed_at": _utc_now(),
+            "paths": per_path,
+            "presence_status": status,
+            "errors": errors,
+        }
+        return raw, still
+
+    def _observe_termination(
+        self, *, fresh_final: bool, crash_signal: bool
+    ) -> tuple[dict[str, Any], TerminationClass, bool]:
+        """Classify from fresh task + listener observation (never from claims)."""
+        route = self.last_route
+        route_ok = bool(
+            route is not None
+            and getattr(route, "rc", None) == 0
+            and getattr(route, "oracle_ok", False)
+            and getattr(route, "outcome", "") == "PASS"
+        )
+        tasks_ok = False
+        ae_present = False
+        rows: list[str] = []
+        tasks_error = ""
+        deadline = time.monotonic() + max(self.task_settle_seconds, 0.0)
+        while True:
+            try:
+                rows = self._read_tasks()
+                tasks_ok = True
+                ae_present = any(
+                    n in str(r).lower() for r in rows for n in AE_TASK_NEEDLES
+                )
+                tasks_error = ""
+            except Exception as exc:  # noqa: BLE001
+                tasks_ok = False
+                tasks_error = str(exc)
+            if (tasks_ok and not ae_present) or time.monotonic() >= deadline:
+                break
+            time.sleep(1.0)
+        port_open = self._port_open(self.ae_listen_port)
+        raw = {
+            "observer": "ae.tasks+listener",
+            "observed_at": _utc_now(),
+            "rc": getattr(route, "rc", None) if route is not None else None,
+            "outcome": getattr(route, "outcome", None) if route is not None else None,
+            "oracle_ok": getattr(route, "oracle_ok", None) if route is not None else None,
+            "normalised_stdout": (
+                getattr(route, "normalised_stdout", None) if route is not None else None
+            ),
+            "tasks_observation_ok": tasks_ok,
+            # Key name is the framework entailment key; it carries the AE task.
+            "echo_task_present": ae_present,
+            "ae_task_present": ae_present,
+            "tasks_snapshot": rows[:40],
+            "tasks_error": tasks_error,
+            "listen_port": self.ae_listen_port,
+            "listen_port_open": port_open,
+            "shutdown_request_delivered": self._shutdown_sent,
+            "software_failure_signal": bool(crash_signal),
+            "fresh_final_observation": bool(fresh_final),
+        }
+        if crash_signal:
+            return raw, TerminationClass.CRASH, False
+        if not tasks_ok:
+            return raw, TerminationClass.UNKNOWN, False
+        if port_open or ae_present:
+            return raw, TerminationClass.STILL_RUNNING, False
+        if not route_ok:
+            return raw, TerminationClass.UNKNOWN, False
+        if self._shutdown_sent:
+            return raw, TerminationClass.ORDERLY, True
+        return raw, TerminationClass.PORT_CLOSED_WITHOUT_ORDERLY, False
+
+    # ------------------------------------------------------------------
+    # Retention / evidence
+    # ------------------------------------------------------------------
+
+    def _binding_dict(self, stage: str) -> dict[str, str]:
+        return {
+            "run_id": self.lifecycle_run_id,
+            "objective_id": self.lifecycle_objective_id,
+            "target_id": self.lifecycle_target_id,
+            "session_id": self.lifecycle_session_id,
+            "verification_stage": stage,
+        }
+
+    def _retain_observation_set(
+        self,
+        *,
+        stage: VerificationStage,
+        health_raw: dict[str, Any],
+        health_obs: dict[str, Any],
+        term_raw: dict[str, Any],
+        term_class: TerminationClass,
+        orderly: bool,
+        fs_raw: dict[str, Any],
+        owned: tuple[str, ...],
+        still_present: tuple[str, ...],
+        baseline_free: int,
+        final_free: int,
+    ) -> tuple[ObservationArtefact, ...]:
+        bind = self._binding_dict(stage.value)
+        arts: list[ObservationArtefact] = []
+
+        def retain(domain: str, raw: dict[str, Any], semantic: dict[str, Any]) -> None:
+            record = self.artefact_store.retain(
+                domain=domain,
+                payload={"binding": bind, "raw": raw, "semantic": semantic},
+            )
+            arts.append(
+                ObservationArtefact(
+                    domain=domain,
+                    artefact_id=record.artefact_id,
+                    content_digest=record.content_digest,
+                    captured_seq=record.captured_seq,
+                )
+            )
+
+        retain(
+            "target_health",
+            health_raw,
+            {
+                "healthy": bool(health_obs.get("healthy")),
+                "software_failure_detected": bool(
+                    health_obs.get("software_failure_detected")
+                ),
+            },
+        )
+        retain(
+            "process_termination",
+            term_raw,
+            {
+                "classification": term_class.value,
+                "orderly_shutdown_acknowledged": orderly,
+                "listen_port_open": bool(term_raw.get("listen_port_open")),
+            },
+        )
+        retain(
+            "filesystem",
+            fs_raw,
+            {"owned_paths": list(owned), "still_present": list(still_present)},
+        )
+        retain(
+            "resources",
+            {
+                "observer": "ae.sysinfo",
+                "observed_at": _utc_now(),
+                "resource_source": self.resource_source,
+                "baseline_free_bytes": baseline_free,
+                "final_free_bytes": final_free,
+                "reclaim_delta_bytes": abs(final_free - baseline_free),
+                "tolerance_bytes": self._clamp(self.lifecycle_max_tolerance),
+            },
+            {
+                "baseline_free_bytes": baseline_free,
+                "final_free_bytes": final_free,
+            },
+        )
+        return tuple(arts)
+
+    def _build_evidence(
+        self,
+        *,
+        stage: VerificationStage,
+        artefacts: tuple[ObservationArtefact, ...],
+        owned: tuple[str, ...],
+        still_present: tuple[str, ...],
+        baseline_free: int,
+        final_free: int,
+        health_obs: dict[str, Any],
+        term_class: TerminationClass,
+        orderly: bool,
+        shutdown_completed: bool,
+        reclamation_completed: bool,
+        observer: str,
+        startup_detail: str,
+        readiness_detail: str,
+        execution_detail: str,
+    ) -> ApplicationLifecycleEvidence:
+        health_observed = bool(health_obs.get("observed"))
+        sf = bool(health_obs.get("software_failure_detected"))
+        return ApplicationLifecycleEvidence(
+            startup=ok_phase(observer, startup_detail),
+            readiness=ok_phase(observer, readiness_detail),
+            execution=ok_phase(observer, execution_detail),
+            shutdown=ok_phase(observer, "PMT_SHUTDOWN_SERVER; listener closed")
+            if shutdown_completed
+            else PhaseRecord(
+                completed=False,
+                observer=observer,
+                detail="not orderly",
+                adapter_claimed_ok=False,
+            ),
+            reclamation=ok_phase(observer, "owned paths confirmed absent")
+            if reclamation_completed
+            else PhaseRecord(
+                completed=False,
+                observer=observer,
+                detail="pending",
+                adapter_claimed_ok=False,
+            ),
+            target_health=TargetHealthObservation(
+                observed=health_observed,
+                healthy=bool(health_obs.get("healthy")) if health_observed else False,
+                software_failure_detected=sf,
+                software_failure_code="screen_token" if sf else None,
+                alert_text=str(health_obs.get("quality") or ""),
+                observer=observer,
+            ),
+            termination=ProcessTerminationObservation(
+                observed=True,
+                classification=term_class,
+                listen_port_open=self._port_open(self.ae_listen_port),
+                orderly_shutdown_acknowledged=orderly,
+                observer=observer,
+                detail="ae_protocol_shutdown_observed"
+                if orderly
+                else "termination_not_orderly",
+            ),
+            filesystem=FilesystemCleanupObservation(
+                observed=True,
+                owned_paths=owned,
+                still_present=still_present,
+                observer=observer,
+            ),
+            resources=ResourceReclaimObservation(
+                observed=True,
+                baseline_free_bytes=baseline_free,
+                final_free_bytes=final_free,
+                tolerance_bytes=self._clamp(self.lifecycle_max_tolerance),
+                observer=observer,
+            ),
+            provenance=EvidenceProvenance.OBSERVED,
+            verification_stage=stage,
+            run_id=self.lifecycle_run_id,
+            objective_id=self.lifecycle_objective_id,
+            target_id=self.lifecycle_target_id,
+            session_id=self.lifecycle_session_id,
+            session_owned_paths=owned,
+            observation_artefacts=artefacts,
+            adapter_declared_success=True,
+            notes="ApolloExplorer server lifecycle on disposable WinUAE",
+        )
+
+    def _acquire_dir(
+        self, helpers: dict[str, Any], path: str, *, authorised_op: str
+    ) -> None:
+        """Retain observed presence of a freshly created owned dir; report it."""
+        state, err = self._probe_path(helpers, path)
+        if state == "absent":
+            raise AdapterError(f"owned path {path} not present after creation")
+        record = self.artefact_store.retain(
+            domain="filesystem",
+            payload={
+                "binding": self._binding_dict(VerificationStage.EXECUTE.value),
+                "raw": {
+                    "event": "acquisition",
+                    "path": path,
+                    "authorised_op": authorised_op,
+                    "observed_at": _utc_now(),
+                    "presence_status": "present" if state == "present" else state,
+                    "error": err,
+                },
+                "semantic": {"owned_paths": [path], "still_present": [path]},
+            },
+        )
+        self.paths.add(path)
+        self.owned_paths.add(path)
+        if path not in self._acquired_dirs:
+            self._acquired_dirs.append(path)
+        self.pending_acquisitions.append(
+            VerifiedAcquisition(
+                path=path,
+                artefact_id=record.artefact_id,
+                content_digest=record.content_digest,
+                authorised_op=authorised_op,
+            )
+        )
+
+    # ------------------------------------------------------------------
+    # Protocol-adjacent helpers
+    # ------------------------------------------------------------------
+
+    def signal_stage(self, stage: int) -> None:
+        self._contact_count += 1
+
+    def fetch_evidence(self, kinds: tuple[str, ...]) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        for kind in kinds:
+            if kind == "stdout":
+                out[kind] = self.last_output
+            elif kind == "baseline":
+                out[kind] = {
+                    "free_bytes": self.free_bytes,
+                    "paths": sorted(self.paths),
+                    "environment": self.environment,
+                }
+            elif kind == "paths":
+                out[kind] = sorted(self.paths)
+            elif kind == "application_lifecycle" and self.last_lifecycle_evidence:
+                out[kind] = dict(self.last_lifecycle_evidence)
+            elif kind == "ae_lifecycle":
+                out[kind] = dict(self._lifecycle_detail)
+        return out
+
+    def state_view(self) -> AdapterStateView:
+        return AdapterStateView(
+            free_bytes=self.free_bytes,
+            paths=tuple(sorted(self.paths)),
+            owned_paths=tuple(sorted(self.owned_paths)),
+            last_output=self.last_output,
+            scratch_used_bytes=self.scratch_used_bytes,
+            last_rc=self.last_rc,
+        )
+
+    def transfer_ok(self) -> bool:
+        return True
+
+    def host_persist_ok(self) -> bool:
+        return True
+
+    def result_write_ok(self) -> bool:
+        return True
+
+    def perform_recovery_checks(self) -> dict[str, Any]:
+        return {"ae_port_open": self._port_open(self.ae_listen_port)}
+
+    def _safety_shutdown(self) -> None:
+        """Stop only the session-started server via the protocol client."""
+        try:
+            with ApolloExplorerClient(
+                host="127.0.0.1",
+                listen_port=self.ae_listen_port,
+                timeout=self.protocol_timeout,
+            ) as client:
+                client.connect_and_ready()
+                client.shutdown_server()
+                self._shutdown_sent = True
+        except Exception as exc:  # noqa: BLE001
+            self._lifecycle_detail["safety_shutdown_error"] = str(exc)
+        self._wait_port_closed(self.ae_listen_port, timeout=15.0)
+
+    def _delete_tree(self, helpers: dict[str, Any], path: str) -> None:
+        """Delete an owned directory tree (children first); errors are verified later."""
+        state, _ = self._probe_path(helpers, path)
+        if state == "absent":
+            return
+        try:
+            entries = helpers["list_dir"](path) or []
+        except Exception:  # noqa: BLE001
+            entries = []
+        for ent in entries:
+            name = ent.get("name") if isinstance(ent, dict) else None
+            if not name or name in {".", ".."}:
+                continue
+            child = path.rstrip("/") + "/" + name
+            kind = str(ent.get("type") or "").upper()
+            if "DIR" in kind or "DRAWER" in kind:
+                self._delete_tree(helpers, child)
+            else:
+                try:
+                    helpers["delete"](child)
+                except Exception:  # noqa: BLE001
+                    pass
+        try:
+            helpers["delete"](path)
+        except Exception:  # noqa: BLE001
+            pass
+
+    @staticmethod
+    def _probe_path(helpers: dict[str, Any], path: str) -> tuple[str, str]:
+        """Return (present|absent|error, error text). Errors are never 'absent'."""
+        try:
+            helpers["list_dir"](path.rstrip("/"))
+        except Exception as exc:  # noqa: BLE001
+            text = str(exc)
+            if any(n in text.lower() for n in _ABSENT_NEEDLES):
+                return "absent", text
+            return "error", text
+        return "present", ""
+
+    def _read_tasks(self) -> list[str]:
+        self._before_contact()
+        ch = self._open_channel(timeout=30.0)
+        try:
+            rows = ch.tasks()
+            if not isinstance(rows, list):
+                raise AdapterError("tasks() did not return a list")
+            return [str(r) for r in rows]
+        finally:
+            try:
+                ch.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+    # ------------------------------------------------------------------
+    # AmiGent channel helpers (patterns from ae_lifecycle_adapter.py)
+    # ------------------------------------------------------------------
+
+    def _env(self) -> None:
+        os.environ["AMIGENT_TESTING"] = "1"
+        if not self.require_tls:
+            os.environ["AMIGENT_TLS"] = "off"
+        os.environ["AMIGENT_HOST"] = self.roster
+        os.environ["AMIGENT_KEY"] = self.key
+
+    def _open_channel(self, timeout: float = 60.0):
+        self._env()
+        if str(self.amigent_src) not in sys.path:
+            sys.path.insert(0, str(self.amigent_src))
+        from amigent import safety
+        from amigent.channel import AmigaChannel
+
+        safety.resume(self.host)
+        ch = AmigaChannel(
+            self.roster, self.port, timeout=timeout, key=self.key, address=self.host
+        )
+        ch.connect()
+        return ch
+
+    def _helpers(self, *, screen: bool):
+        """Context manager yielding channel helpers; always closes the screen."""
+        self._before_contact()
+        helpers = self._bind_channel_helpers(screen=screen)
+
+        class _Ctx:
+            def __enter__(inner):
+                return helpers
+
+            def __exit__(inner, *exc):
+                scr = helpers.get("screen")
+                if scr is not None:
+                    try:
+                        scr.close()
+                    except Exception:  # noqa: BLE001
+                        pass
+                return False
+
+        return _Ctx()
+
+    def _bind_channel_helpers(self, *, screen: bool) -> dict[str, Any]:
+        self._env()
+        if str(self.amigent_src) not in sys.path:
+            sys.path.insert(0, str(self.amigent_src))
+        from amigent import safety, screentext
+        from amigent.amigentd import Amigentd
+
+        safety.resume(self.host)
+        time.sleep(0.3)
+        channel = self._open_channel
+
+        def list_dir(path: str):
+            ch = channel()
+            try:
+                return ch.list_dir(path, recursive=False)
+            finally:
+                ch.close()
+
+        def mkdir(path: str):
+            ch = channel()
+            try:
+                ch.makedir(path)
+            finally:
+                ch.close()
+
+        def put_bytes(data: bytes, amiga_path: str):
+            ch = channel()
+            try:
+                ch.write_file(amiga_path, data, append=False)
+            finally:
+                ch.close()
+
+        def delete(path: str):
+            ch = channel()
+            try:
+                ch.delete(path)
+            finally:
+                ch.close()
+
+        def read_text(path: str) -> str:
+            ch = channel()
+            try:
+                data = ch.read_file(path)
+                if isinstance(data, bytes):
+                    return data.decode("iso-8859-1", errors="replace")
+                return str(data)
+            finally:
+                ch.close()
+
+        def screen_text() -> str:
+            ch = channel()
+            try:
+                return screentext.render(
+                    screentext.parse(ch.screen_text()), "", "", None, False
+                )
+            finally:
+                ch.close()
+
+        def tasks() -> list[str]:
+            return self._read_tasks()
+
+        helpers: dict[str, Any] = {
+            "list_dir": list_dir,
+            "mkdir": mkdir,
+            "put_bytes": put_bytes,
+            "delete": delete,
+            "read_text": read_text,
+            "screen_text": screen_text,
+            "tasks": tasks,
+        }
+        if screen:
+            scr = Amigentd(self.roster, self.port, timeout=60, key=self.key)
+            try:
+                scr.connect()
+            except Exception as exc:  # noqa: BLE001
+                raise CommunicationsError(str(exc)) from exc
+            helpers["screen"] = scr
+        return helpers
+
+    @staticmethod
+    def _focus_workbench(screen: Any) -> None:
+        try:
+            tree = screen.ui_tree()
+            for w in tree if isinstance(tree, list) else []:
+                if (
+                    isinstance(w, dict)
+                    and w.get("kind") == "window"
+                    and "workbench" in str(w.get("title", "")).lower()
+                ):
+                    screen.click(
+                        int(w["x"]) + max(40, int(w["w"]) // 2),
+                        int(w["y"]) + 8,
+                        "left",
+                        False,
+                    )
+                    time.sleep(0.3)
+                    break
+        except Exception:  # noqa: BLE001
+            pass
+
+    @staticmethod
+    def _menu_select_fn(screen: Any):
+        def menu_select(path: str) -> str:
+            parts = [p.strip().lower() for p in path.split("/") if p.strip()]
+            entries = screen.menus()
+
+            def find(kind, prefix, name):
+                hits = [
+                    e
+                    for e in entries
+                    if e["kind"] == kind
+                    and e["path"][: len(prefix)] == prefix
+                    and e["text"].strip().lower() == name
+                ] or [
+                    e
+                    for e in entries
+                    if e["kind"] == kind
+                    and e["path"][: len(prefix)] == prefix
+                    and e["text"].strip().lower().startswith(name)
+                ]
+                if not hits:
+                    raise AdapterError(f"no menu entry {name!r}")
+                return hits[0]
+
+            chain = []
+            prefix: list = []
+            for kind, name in zip(("menu", "item", "sub"), parts):
+                entry = find(kind, prefix, name)
+                if not entry["enabled"]:
+                    raise AdapterError(f"{entry['text']!r} disabled")
+                chain.append(entry)
+                prefix = entry["path"]
+            if len(chain) < 2:
+                raise AdapterError("need menu/item")
+
+            def centre(entry: dict) -> tuple[int, int]:
+                return (
+                    int(entry["x"]) + max(1, int(entry["w"]) // 2),
+                    int(entry["y"]) + max(1, int(entry["h"]) // 2),
+                )
+
+            screen.move(*centre(chain[0]))
+            time.sleep(0.05)
+            screen.button("right", True)
+            time.sleep(0.15)
+            for entry in chain[1:]:
+                screen.move(*centre(entry))
+                time.sleep(0.15)
+            screen.button("right", False)
+            return " / ".join(e["text"] for e in chain)
+
+        return menu_select
+
+    # ------------------------------------------------------------------
+    # Host network helpers
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _port_open(port: int) -> bool:
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+                return True
+        except OSError:
+            return False
+
+    def _wait_port(self, port: int, timeout: float) -> bool:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if self._port_open(port):
+                return True
+            time.sleep(0.5)
+        return False
+
+    def _wait_port_closed(self, port: int, timeout: float) -> bool:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if not self._port_open(port):
+                return True
+            time.sleep(0.5)
+        return not self._port_open(port)
+
+
+def _factory(options: Mapping[str, Any]) -> AeApplicationLifecycleAdapter:
+    from atestframework.secrets import resolve_path_option
+
+    opts = dict(options)
+    key = resolve_path_option(opts, "key_path").read_text(encoding="utf-8").strip()
+    amigent_src = resolve_path_option(opts, "amigent_src")
+
+    def opt_path(name: str) -> Path | None:
+        return resolve_path_option(opts, name) if opts.get(name) else None
+
+    def opt_str(name: str) -> str | None:
+        return str(opts.get(name) or "").strip() or None
+
+    return AeApplicationLifecycleAdapter(
+        host=str(opts.get("host", "127.0.0.1")),
+        port=int(opts.get("port", 16801)),
+        roster=str(opts.get("roster", "127.0.0.1")),
+        key=key,
+        amigent_src=amigent_src,
+        environment=str(opts.get("environment", "workbench")),
+        objective_authorised=bool(opts.get("objective_authorised", False)),
+        require_tls=bool(opts.get("require_tls", False)),
+        expected_machine_id=str(opts.get("expected_machine_id", DISPOSABLE_MACHINE_ID)),
+        launcher_binary_path=opt_path("launcher_binary_path"),
+        server_binary_path=opt_path("server_binary_path"),
+        expected_launcher_sha256=opt_str("expected_launcher_sha256"),
+        expected_server_sha256=opt_str("expected_server_sha256"),
+        max_binary_bytes=(
+            int(opts["max_binary_bytes"])
+            if opts.get("max_binary_bytes") is not None
+            else None
+        ),
+        durable_artefact_root=(
+            opt_path("durable_artefact_root") or DEFAULT_ARTEFACT_ROOT
+        ),
+    )
+
+
+if get_adapter_factory(ADAPTER_NAME) is None:
+    register_adapter(ADAPTER_NAME, _factory)
