@@ -1,0 +1,31 @@
+{
+  "id": "ae.disposable.lifecycle",
+  "description": "Genuine disposable AmigaOS AE lifecycle via consumer register_adapter (confined Shell-route admission). DIR/shutdown/reclaim oracles are enforced inside the consumer adapter (validate.py locks assertions to ATEST_APP_OK).",
+  "environment": "workbench",
+  "required_capabilities": [
+    "obs.confined_shell_app",
+    "ae.disposable_lifecycle",
+    "sim.baseline"
+  ],
+  "resources": {
+    "min_free_bytes": 0,
+    "max_scratch_bytes": 131072
+  },
+  "safety": {
+    "write_scope": "ram_volatile"
+  },
+  "prepare": [],
+  "execute": [
+    {"op": "observe_confined_shell_app"}
+  ],
+  "assertions": [
+    {"kind": "output_equals", "value": "ATEST_APP_OK"},
+    {"kind": "return_code_equals", "value": 0}
+  ],
+  "evidence": [
+    {"kind": "stdout"},
+    {"kind": "baseline"}
+  ],
+  "cleanup": [],
+  "cleanup_verify": []
+}

@@ -1,0 +1,51 @@
+{
+  "id": "ae.sim.lifecycle",
+  "description": "Simulated ApolloExplorer session lifecycle wiring against published 0.1.0rc1",
+  "environment": "cli_without_workbench",
+  "required_capabilities": [
+    "ae.tcp_prereqs",
+    "ae.network_isolation",
+    "ae.session_lifecycle",
+    "ae.protocol_oracle",
+    "sim.filesystem",
+    "sim.baseline",
+    "sim.cleanup"
+  ],
+  "resources": {
+    "min_free_bytes": 0,
+    "max_scratch_bytes": 65536
+  },
+  "safety": {
+    "write_scope": "ram_volatile"
+  },
+  "prepare": [
+    {"op": "mkdir", "path": "RAM:atest/apolloexplorer/AEFixture/"}
+  ],
+  "execute": [
+    {"op": "ae_verify_tcp_prereqs"},
+    {"op": "ae_isolate_server_network"},
+    {"op": "ae_start_session_server", "flags": "NOICON"},
+    {"op": "ae_protocol_ready"},
+    {"op": "ae_dir_list_ram_fixture", "path": "RAM:AEFixture"},
+    {"op": "ae_shutdown_server", "mechanism": "PMT_SHUTDOWN_SERVER"},
+    {"op": "ae_verify_reclaim"}
+  ],
+  "assertions": [
+    {"kind": "ae_lifecycle_complete"},
+    {"kind": "ae_dir_fixture_match"},
+    {"kind": "return_code_equals", "value": 0},
+    {"kind": "path_present", "path": "RAM:atest/apolloexplorer/AEFixture/"}
+  ],
+  "evidence": [
+    {"kind": "stdout"},
+    {"kind": "baseline"},
+    {"kind": "paths"}
+  ],
+  "cleanup": [
+    {"op": "rmdir", "path": "RAM:atest/apolloexplorer/AEFixture/"}
+  ],
+  "cleanup_verify": [
+    {"kind": "path_absent", "path": "RAM:atest/apolloexplorer/AEFixture/"},
+    {"kind": "memory_restored"}
+  ]
+}

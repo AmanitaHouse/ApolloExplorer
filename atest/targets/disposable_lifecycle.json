@@ -1,0 +1,23 @@
+{
+  "adapter": "ae_disposable_lifecycle",
+  "target_id": "apolloexplorer-disposable-lifecycle",
+  "machine_id": "apolloexplorer-disposable-ae-5",
+  "state_dir": ".atestframework/host-state/disposable-lifecycle",
+  "extensions": ["ae_lifecycle_adapter", "consumer_extensions"],
+  "adapter_options": {
+    "host": "127.0.0.1",
+    "port": 16801,
+    "roster": "127.0.0.1",
+    "key_path": "/mnt/d/Development/per/ATestFramework/.atestframework/host-state/physical-enablement/disposable-r92-a4000/evidence/shell-route-rehearsal/disposable-shell-route.key",
+    "amigent_src": "/tmp/amigent-areac-c-req3/src",
+    "environment": "workbench",
+    "objective_authorised": true,
+    "require_tls": false,
+    "app_binary_path": "/mnt/d/Development/per/ApolloExplorer/atest/artifacts/ae_lifecycle_launcher",
+    "server_binary_path": "/mnt/d/Development/per/ApolloExplorer/atest/artifacts/ApolloExplorerSrv",
+    "workload_id": "apolloexplorer.lifecycle_launcher",
+    "expected_binary_sha256": "101aa5e2c54564332848d77043c778b180c2cd9adb6159fa54b85e7257df1428",
+    "expected_server_sha256": "12b837d0d83ad696153d9714e86e862e0ddc4be9676b305d966bcc26509d929d",
+    "max_binary_bytes": 65536
+  }
+}

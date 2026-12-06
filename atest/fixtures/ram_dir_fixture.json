@@ -1,0 +1,23 @@
+{
+  "id": "ae.ram_dir_fixture",
+  "description": "Predetermined RAM: directory listing oracle for ApolloExplorer adoption",
+  "path": "RAM:AEFixture",
+  "entries": [
+    {"filename": "RAM:AEFixture", "type": "DET_ROOT", "type_code": 1, "size": 0},
+    {"filename": "marker.txt", "type": "DET_FILE", "type_code": 4294967293, "size": 12},
+    {"filename": "subdir", "type": "DET_USERDIR", "type_code": 2, "size": 0}
+  ],
+  "expected_names_excluding_root": ["marker.txt", "subdir"],
+  "expected_entry_count": 3,
+  "server_cli": {
+    "args_template": "NAME/K,NOICON/s",
+    "session_flags": ["NOICON"],
+    "shutdown": ["PMT_SHUTDOWN_SERVER", "Ctrl-C / BREAK signal path"]
+  },
+  "network": {
+    "listen_port": 30302,
+    "broadcast_port": 30301,
+    "bind_policy": "loopback_only_for_adoption_oracle"
+  },
+  "simulated_workspace_note": "Framework sim mkdir/rmdir must use RAM:atest/…; protocol fixture identity remains RAM:AEFixture (see findings F6)."
+}
