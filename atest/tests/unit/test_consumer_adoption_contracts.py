@@ -221,6 +221,57 @@ def test_installed_framework_verification_checks_pinned_commit():
     assert "commit mismatch" in bad_err
 
 
+def test_acceptance_requires_verified_emulator_teardown():
+    clean = dict(
+        functional="PASS",
+        infrastructure="COMPLETED",
+        cleanup="CLEAN",
+        tainted=False,
+        post_disposition="CLEAN",
+        artefacts_ok=True,
+    )
+    assert adoption_mod.acceptance_passed(**clean, teardown_verified=True) is True
+    assert adoption_mod.acceptance_passed(**clean, teardown_verified=False) is False
+    failed = dict(clean, functional="FAIL", cleanup="CLEANUP_FAILED", tainted=True,
+                  post_disposition="TAINTED")
+    assert adoption_mod.acceptance_passed(**failed, teardown_verified=True) is False
+
+
+def test_harness_refuses_tainted_target_before_launching_emulator(tmp_path, monkeypatch):
+    import atestframework.session as session_pkg
+    from atestframework.disposition.store import DispositionStore
+
+    disposition = tmp_path / "disposition"
+    store = DispositionStore(disposition)
+    store.mark_tainted("disposable-amigaos-a4000", "free memory not restored to baseline")
+    key = tmp_path / "k.key"
+    key.write_text("k", encoding="ascii")
+
+    def _no_launch(*_a, **_k):
+        raise AssertionError("emulator must not be launched for a non-CLEAN target")
+
+    monkeypatch.setattr(session_pkg, "ManagedSession", _no_launch)
+    monkeypatch.setattr(adoption_mod, "ADOPTION_DIR", tmp_path / "adoption")
+    monkeypatch.setattr(adoption_mod, "SUMMARY_PATH", tmp_path / "adoption" / "summary.json")
+    monkeypatch.setattr(adoption_mod, "_port_open", lambda _p: False)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "run_ae_lifecycle_adoption.py",
+            "--disposition-root", str(disposition),
+            "--key-path", str(key),
+            "--session-record-dir", str(tmp_path / "sessions"),
+        ],
+    )
+    assert adoption_mod.main() == 2
+    summary = json.loads((tmp_path / "adoption" / "summary.json").read_text(encoding="utf-8"))
+    assert summary["status"] == "BLOCKED"
+    assert "TAINTED" in summary["reason"]
+    assert "session" not in summary
+    assert not (tmp_path / "sessions").exists()
+
+
 def test_session_parent_removed_only_when_created_and_empty(tmp_path):
     from contextlib import contextmanager
     from atestframework.model.types import Operation

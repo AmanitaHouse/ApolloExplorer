@@ -15,7 +15,7 @@ ATEST = Path(__file__).resolve().parents[1]
 EVIDENCE = ATEST / "evidence" / "adoption"
 VENV = ATEST / ".venv"
 PACKAGE_SPEC = (
-    "git+https://github.com/AmanitaHouse/ATestFramework.git@efae401eadb2113c0fa0c635186d8c4b2c927add"
+    "git+https://github.com/AmanitaHouse/ATestFramework.git@ca8af2bce136e87da349f251e19831380a0cd726"
 )
 
 

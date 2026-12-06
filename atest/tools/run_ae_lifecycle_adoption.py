@@ -7,19 +7,25 @@ reviewed commit SHA (no hardcoded ``ATestFramework/src`` source dependency).
 Preconditions are verified, never assumed:
 - ``atestframework`` is imported from an installed non-editable site-packages
   distribution matching ``PINNED_FRAMEWORK_COMMIT``;
-- the disposable WinUAE session is owned (session ownership tool);
 - the authoritative DispositionStore holds ``disposable-amigaos-a4000`` as CLEAN
-  and admissible (TAINTED / UNKNOWN / RECOVERY_REQUIRED are refused).
+  and admissible (TAINTED / UNKNOWN / RECOVERY_REQUIRED are refused before any
+  emulator is launched).
 
-Does not launch or stop WinUAE, never contacts physical ApolloOS, never calls
-unrestricted EXEC, and never writes to any sibling disposition store.
+Session lifecycle is enforced by this harness, not by operator or agent
+recollection: it launches disposable WinUAE itself as a framework
+``ManagedSession`` (refusing if the endpoint is already occupied, never
+terminating unrelated instances), and always tears it down on success,
+failure, timeout, exception and cancellation. PASS additionally requires
+verified process termination and release of the session-owned endpoint.
+
+Never contacts physical ApolloOS, never calls unrestricted EXEC, and never
+writes to any sibling disposition store.
 """
 
 from __future__ import annotations
 
 import argparse
 import importlib.metadata
-import importlib.util
 import json
 import os
 import socket
@@ -33,7 +39,7 @@ ADOPTION_DIR = ATEST_ROOT / "evidence" / "adoption"
 ARTEFACT_ROOT = ADOPTION_DIR / "artefacts"
 SUMMARY_PATH = ADOPTION_DIR / "AE_LIFECYCLE_ADOPTION_RUN.json"
 
-PINNED_FRAMEWORK_COMMIT = "efae401eadb2113c0fa0c635186d8c4b2c927add"
+PINNED_FRAMEWORK_COMMIT = "ca8af2bce136e87da349f251e19831380a0cd726"
 PINNED_FRAMEWORK_REPO_PREFIX = "https://github.com/AmanitaHouse/ATestFramework"
 
 TEST_ID = "lifecycle.ae.disposable.minimal"
@@ -119,34 +125,50 @@ def _resolve_inputs(args: argparse.Namespace) -> dict[str, Path]:
             )
         )
     )
-    session_tool = (
-        Path(args.session_tool)
-        if args.session_tool
+    winuae_config = (
+        Path(args.winuae_config)
+        if args.winuae_config
         else Path(
             os.environ.get(
-                "ATEST_SESSION_TOOL",
-                str(host_state.parents[1] / "tools" / "disposable_winuae_session.py"),
+                "ATEST_WINUAE_CONFIG",
+                str(host_state / "physical-enablement" / "A4000Test-shell-route-disposable.uae"),
             )
         )
+    )
+    session_record_dir = (
+        Path(args.session_record_dir)
+        if args.session_record_dir
+        else Path(os.environ.get("ATEST_SESSION_RECORD_DIR", str(host_state / "sessions")))
     )
     return {
         "host_state_root": host_state,
         "disposition_root": disposition_root,
         "key_path": key_path,
-        "session_tool": session_tool,
+        "winuae_config": winuae_config,
+        "session_record_dir": session_record_dir,
     }
 
 
-def _load_session_tool(session_tool: Path):
-    spec = importlib.util.spec_from_file_location(
-        "disposable_winuae_session", str(session_tool)
+def acceptance_passed(
+    *,
+    functional: str,
+    infrastructure: str,
+    cleanup: str,
+    tainted: bool,
+    post_disposition: str,
+    artefacts_ok: bool,
+    teardown_verified: bool,
+) -> bool:
+    """PASS requires a clean lifecycle result *and* verified emulator teardown."""
+    return (
+        functional == "PASS"
+        and infrastructure == "COMPLETED"
+        and cleanup == "CLEAN"
+        and not tainted
+        and post_disposition == "CLEAN"
+        and artefacts_ok
+        and teardown_verified
     )
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load {session_tool}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
 
 
 def _verify_installed_framework(expected_commit: str) -> tuple[bool, str, dict[str, Any]]:
@@ -262,14 +284,16 @@ def main() -> int:
     parser.add_argument("--host-state-root", default=None)
     parser.add_argument("--disposition-root", default=None)
     parser.add_argument("--key-path", default=None)
-    parser.add_argument("--session-tool", default=None)
+    parser.add_argument("--winuae-exe", default=None)
+    parser.add_argument("--winuae-config", default=None)
+    parser.add_argument("--session-record-dir", default=None)
+    parser.add_argument("--max-duration", type=float, default=900.0)
     parser.add_argument("--expected-commit", default=PINNED_FRAMEWORK_COMMIT)
     args = parser.parse_args()
 
     paths = _resolve_inputs(args)
     disposition_root = paths["disposition_root"]
     key_path = paths["key_path"]
-    session_tool_path = paths["session_tool"]
 
     report: dict[str, Any] = {
         "generated_at": _utc_now(),
@@ -305,7 +329,6 @@ def main() -> int:
 
     # --- static preconditions ---
     for label, path in (
-        ("session_tool", session_tool_path),
         ("disposable_key", key_path),
         ("server_binary", ATEST_ROOT / "artifacts" / "ApolloExplorerSrv"),
         ("launcher_binary", ATEST_ROOT / "artifacts" / "ae_lifecycle_launcher"),
@@ -331,32 +354,13 @@ def main() -> int:
     )
     from atestframework.lifecycle.runner import LifecycleRunner
     from atestframework.model.load import load_test_definition
-    from atestframework.results.types import (
-        CleanupDisposition,
-        FunctionalVerdict,
-        InfrastructureOutcome,
-    )
+    from atestframework.results.types import FunctionalVerdict
 
     import ae_application_lifecycle_adapter as adapter_mod
 
     report["machine_id"] = DISPOSABLE_MACHINE_ID
 
-    # --- session ownership (external WinUAE ownership tool) ---
-    try:
-        session_tool = _load_session_tool(session_tool_path)
-        ownership = session_tool.verify_session_ownership()
-    except Exception as exc:  # noqa: BLE001
-        return _blocked(report, f"session ownership check failed: {_clip(exc)}")
-    report["session_ownership"] = {
-        "status": ownership.get("status"),
-        "reason": ownership.get("reason"),
-        "verified_pid": ownership.get("verified_pid"),
-        "verified_start_time": ownership.get("verified_start_time"),
-    }
-    if ownership.get("status") != "owned":
-        return _blocked(report, "disposable WinUAE session ownership not verified")
-
-    # --- authoritative disposition (read-only pre-check) ---
+    # --- authoritative disposition (read-only pre-check, before any launch) ---
     if not disposition_root.is_dir():
         return _blocked(report, "authoritative disposition store not found")
     try:
@@ -429,32 +433,103 @@ def main() -> int:
         "execute (verified acquisitions) and removed at cleanup"
     )
 
-    key = key_path.read_text(encoding="ascii").strip()
-    adapter = adapter_mod.AeApplicationLifecycleAdapter(
-        host="127.0.0.1",
-        port=16801,
-        roster="127.0.0.1",
-        key=key,
-        amigent_src=None,
-        objective_authorised=True,
-        require_tls=False,
-        expected_machine_id=DISPOSABLE_MACHINE_ID,
-        durable_artefact_root=ARTEFACT_ROOT,
-    )
+    from atestframework.session import ManagedSession, SessionError, SessionTeardownError
+    from atestframework.session.winuae import disposable_winuae_spec, resolve_winuae_paths
+    from disposable_session_prep import close_boot_shell, wait_for_workbench
 
-    runner = LifecycleRunner(
-        store,
-        adapter,
-        target_id=DISPOSABLE_MACHINE_ID,
-        machine_id=DISPOSABLE_MACHINE_ID,
-    )
     try:
-        result = runner.run(defn, lifecycle_authorisation=auth)
-    except Exception as exc:  # noqa: BLE001
+        exe, config = resolve_winuae_paths(args.winuae_exe, paths["winuae_config"])
+        spec = disposable_winuae_spec(
+            exe=exe,
+            config=config,
+            record_dir=paths["session_record_dir"],
+            name="ae-adoption-winuae",
+            max_duration=args.max_duration,
+        )
+    except SessionError as exc:
+        return _blocked(report, f"managed WinUAE session refused: {_clip(exc)}")
+
+    key = key_path.read_text(encoding="ascii").strip()
+    session = ManagedSession(spec)
+    session_report: dict[str, Any] = {
+        "session_id": session.session_id,
+        "record": str(session.record_path),
+        "max_duration_seconds": args.max_duration,
+    }
+    report["session"] = session_report
+    result = None
+    adapter = None
+    blocked_reason = ""
+    try:
+        with session:
+            session_report["pid"] = session.identity.pid if session.identity else None
+            session_report["reaped_orphans"] = session.reaped
+            wb = wait_for_workbench(host="127.0.0.1", port=16801, key=key)
+            session_report["workbench"] = wb
+            boot = (
+                close_boot_shell(host="127.0.0.1", port=16801, key=key)
+                if wb.get("status") == "ready"
+                else {"status": "skipped"}
+            )
+            session_report["boot_shell"] = boot
+            if wb.get("status") != "ready":
+                blocked_reason = "Workbench not ready in managed session"
+            elif boot.get("status") not in {"closed", "no_boot_shell"}:
+                blocked_reason = f"boot Shell not closed ({boot.get('status')})"
+            elif _port_open(AE_PORT):
+                blocked_reason = f"AE port {AE_PORT} already open (isolation refusal)"
+            if blocked_reason:
+                session.mark_outcome("blocked")
+            else:
+                adapter = adapter_mod.AeApplicationLifecycleAdapter(
+                    host="127.0.0.1",
+                    port=16801,
+                    roster="127.0.0.1",
+                    key=key,
+                    amigent_src=None,
+                    objective_authorised=True,
+                    require_tls=False,
+                    expected_machine_id=DISPOSABLE_MACHINE_ID,
+                    durable_artefact_root=ARTEFACT_ROOT,
+                )
+                runner = LifecycleRunner(
+                    store,
+                    adapter,
+                    target_id=DISPOSABLE_MACHINE_ID,
+                    machine_id=DISPOSABLE_MACHINE_ID,
+                )
+                result = runner.run(defn, lifecycle_authorisation=auth)
+                if result.functional != FunctionalVerdict.PASS or result.tainted:
+                    session.mark_outcome("failure")
+    except SessionTeardownError as exc:
+        session_report["teardown"] = exc.report.to_dict()
+    except SessionError as exc:
+        session_report["error"] = _clip(exc)
+        if session.teardown_report is not None:
+            session_report["teardown"] = session.teardown_report.to_dict()
+        if session.teardown_report is None or session.teardown_report.verified:
+            return _blocked(report, f"managed WinUAE session failed: {_clip(exc)}")
+    except BaseException as exc:  # noqa: BLE001 - teardown already ran in ManagedSession.__exit__
         report["status"] = "ERROR"
         report["error"] = f"{type(exc).__name__}: {_clip(exc)}"
+        teardown = session.teardown_report or session.teardown(f"error:{type(exc).__name__}")
+        session_report["teardown"] = teardown.to_dict()
         _write_summary(report)
-        return 1
+        return 130 if isinstance(exc, KeyboardInterrupt) else 1
+
+    teardown = session.teardown_report
+    if teardown is not None and "teardown" not in session_report:
+        session_report["teardown"] = teardown.to_dict()
+    teardown_verified = bool(teardown is not None and teardown.verified)
+    session_report["teardown_verified"] = teardown_verified
+
+    if result is None:
+        if not teardown_verified:
+            report["status"] = "FAIL"
+            report["reason"] = "emulator teardown not verified"
+            _write_summary(report)
+            return 1
+        return _blocked(report, blocked_reason or "lifecycle run did not start")
 
     post_disposition = store.load_target(DISPOSABLE_MACHINE_ID).disposition
     artefact_dir = ARTEFACT_ROOT / result.run_id
@@ -475,15 +550,18 @@ def main() -> int:
     }
     report["post_runner_artefact_retrieval"] = post_exit
 
-    success = (
-        result.functional == FunctionalVerdict.PASS
-        and result.infrastructure == InfrastructureOutcome.COMPLETED
-        and result.cleanup == CleanupDisposition.CLEAN
-        and not result.tainted
-        and post_disposition == TargetDisposition.CLEAN
-        and post_exit.get("status") == "ok"
+    success = acceptance_passed(
+        functional=result.functional.value,
+        infrastructure=result.infrastructure.value,
+        cleanup=result.cleanup.value,
+        tainted=result.tainted,
+        post_disposition=post_disposition.value,
+        artefacts_ok=post_exit.get("status") == "ok",
+        teardown_verified=teardown_verified,
     )
     report["status"] = "PASS" if success else "FAIL"
+    if not teardown_verified:
+        report["reason"] = "emulator teardown not verified"
     report["acceptance"] = "prepared_for_operator_review"
     _write_summary(report)
     return 0 if success else 1

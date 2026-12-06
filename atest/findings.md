@@ -3,7 +3,8 @@
 > **Assessment milestone:** `adoption_complete_with_findings` (`b70adab4` PASS **rejected**); ADR-0013 live verification surfaced `ApolloExplorerSrv` memory-reclaim defect (`289d6efd`)  
 > **Claimed genuine PASS (`b70adab4`):** **REJECTED** — operator Software Failure
 > `#80000008` + acceptance-contract defects (legacy adapter now **disabled**)  
-> **Pinned framework commit:** `AmanitaHouse/ATestFramework@efae401eadb2113c0fa0c635186d8c4b2c927add`
+> **Pinned framework commit:** `AmanitaHouse/ATestFramework@ca8af2bce136e87da349f251e19831380a0cd726`
+> (run `289d6efd` executed against `efae401`; `ca8af2b` adds managed emulator sessions and reclaim-gated recovery)
 
 ## Independently verified
 
@@ -12,7 +13,8 @@
 | CrossDev | WSL `~/ApolloCrossDev` — `GCC-6.50-Patched` / `GCC-6.50-Stable` |
 | Server / launcher builds | Produced and SHA-256 recorded under `atest/artifacts/` |
 | `b70adab4` framework result | Recorded PASS — **rejected as acceptance**; legacy `ae_disposable_lifecycle` disabled |
-| Pinned installed package | Non-editable `atestframework@efae401` in consumer `.venv-win` (no `ATestFramework/src` path) |
+| Pinned installed package | Non-editable `atestframework@ca8af2b` in consumer `.venv-win` (no `ATestFramework/src` path); `direct_url.json` `commit_id` verified |
+| Emulator lifecycle | WinUAE launched only through the framework `ManagedSession`; verified teardown is required for acceptance (live teardown checks passed for success, timeout, failed command and harness hard-kill, with no AE workload) |
 | ADR-0013 live run `289d6efd` | Launcher (`Delay(250)`), TCP `30302` (`1.3.0U`), DIR fixture (`marker.txt`, `subdir`), `PMT_SHUTDOWN_SERVER` → `PMT_CLOSING` + EOF, task & port termination, `verified_healthy`, and filesystem cleanup (`confirmed_absent`) all passed; **post-cleanup reclaim failed (`Δ = 209,728` bytes > 64-byte clamp)** |
 
 ## F-REJECT — Withdrawn PASS / Software Failure (`b70adab4`)
@@ -33,16 +35,23 @@ honestly caught a deterministic **`209,728`-byte** post-cleanup memory-reclaim
 deficit (`baseline=9,468,088`, `final=9,258,360` vs 64-byte clamp) and marked
 `disposable-amigaos-a4000` `TAINTED`.
 
-Directly observed `Amiga/` allocations not reclaimed before server exit:
+The deficit is measured; its attribution to the following `Amiga/` allocations is
+an **inference from source inspection** (`174,080 + 34,816 = 208,896` bytes;
+`832` bytes unattributed):
 
 1. `Amiga/DirectoryList.c` lines 29 & 101 — `dirListMsg` (`174,080` bytes) never
    freed on normal exit.
 2. `Amiga/SendFile.c` lines 201, 210 & 233–235 — shifted `startOfFilesendMessage`
-   pointer passed to `FreeVec` (`34,816` bytes leaked) and `context` not freed.
+   pointer passed to `FreeVec` (`34,816` bytes) and `context` not freed.
 3. `Amiga/ApolloExplorerServerAmiga.c` lines 101 & 109 — `readArguments()`
    returns before `FreeArgs(rdargs)`.
 
-See `docs/ae-lifecycle-adoption-progress.md` for full evidence and run details.
+Product code is not modified under the consumer testing objective. Upstream
+`main` has since changed items 1 and 2 (not re-tested); item 3 remains. The
+target stays `TAINTED` until free memory is shown restored to the baseline
+(`reclaim_verified`) and the operator confirms. The dedicated
+defect record is
+[`docs/ae-server-memory-reclaim-defect-289d6efd.md`](docs/ae-server-memory-reclaim-defect-289d6efd.md).
 
 ## F1–F3 — Prior `0.1.0rc1` adoption findings (resolved on framework `main` via ADR-0013)
 

@@ -20,9 +20,45 @@ cd atest
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv-win\Scripts\Activate.ps1
 python -m pip install -U pip
-python -m pip install "git+https://github.com/AmanitaHouse/ATestFramework.git@efae401eadb2113c0fa0c635186d8c4b2c927add"
+python -m pip install "git+https://github.com/AmanitaHouse/ATestFramework.git@<PINNED_FRAMEWORK_COMMIT>"
+```
+
+`<PINNED_FRAMEWORK_COMMIT>` is the full SHA in
+`tools/run_ae_lifecycle_adoption.py`; the harness refuses any other installation.
+
+## Running the disposable WinUAE adoption
+
+```powershell
+$env:ATEST_WINUAE_EXE = "C:\path\to\winuae.exe"
+$env:ATEST_HOST_STATE_ROOT = "D:\path\to\ATestFramework\.atestframework\host-state"
 python tools/run_ae_lifecycle_adoption.py
 ```
+
+The harness owns the emulator session lifecycle. It is a **standing
+requirement** (see [`AGENTS.md`](AGENTS.md)), enforced by the harness rather
+than by operator or agent recollection:
+
+1. The authoritative disposition must be CLEAN; otherwise the harness refuses
+   **before** launching WinUAE.
+2. The harness launches WinUAE (`-f <disposable .uae>`, which must set
+   `use_gui=no` and `bsdsocket_emu=true`) as an ATestFramework
+   `ManagedSession`. If `127.0.0.1:16801` is already in use it refuses and
+   never terminates the other instance.
+3. It waits for Workbench, closes the boot `ATEST` Shell, then runs the
+   lifecycle test.
+4. WinUAE is always torn down: on success, failure, timeout
+   (`--max-duration`, default 900 s), exception and cancellation (Ctrl+C,
+   termination signals). If the harness process dies, the operating system
+   kills WinUAE (Windows job object), and the next session start reaps the
+   orphaned record.
+5. The run is reported complete only after WinUAE termination and release of
+   `16801` are verified (`session.teardown` in
+   `evidence/adoption/AE_LIFECYCLE_ADOPTION_RUN.json`). **PASS requires
+   verified teardown.**
+
+Leaving a test-owned emulator running requires explicit operator
+authorisation. Never start WinUAE by hand for adoption runs, and never use
+name-based kills (`Get-Process winuae | Stop-Process`, `taskkill /IM`).
 
 Or run stages individually:
 
