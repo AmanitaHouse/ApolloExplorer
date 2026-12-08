@@ -29,14 +29,30 @@ if str(ATEST_ROOT) not in sys.path:
 import qualified_acceptance as acceptance  # noqa: E402
 from evidence_output import write_once_json  # noqa: E402
 
-# Merged PR #49 tree plus the narrow AE admission allowlist (ATestFramework PR #51).
-PINNED_FRAMEWORK_COMMIT = "e05575f25bdce78c28340e94e3c2e1079c0192de"
+# Merged main after ATestFramework PR #51 + #50 squash-merges.
+# Historical live run 235c6bf4 used e05575f25bdce78c28340e94e3c2e1079c0192de.
+PINNED_FRAMEWORK_COMMIT = "42fdcdf52993885b1658d06f528a4951c5e5b0c7"
+HISTORICAL_LIVE_FRAMEWORK_COMMIT = "e05575f25bdce78c28340e94e3c2e1079c0192de"
 PINNED_FRAMEWORK_REPOSITORY = "https://github.com/AmanitaHouse/ATestFramework"
 OBJECTIVE_ID = "APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE"
 QUALIFICATION_PLAN = "Q-amigaos31-a4000-workbench-newshell"
 QUALIFICATION_SPEC = SPECS / "ae_environment_qualification.json"
 APPLICATION_SPEC = SPECS / "ae_qualified_application_lifecycle.json"
 ADAPTER = "ae_application_lifecycle"
+DEFAULT_SERVER = (
+    ATEST_ROOT
+    / "artifacts"
+    / "builds"
+    / "d6b8583-a0a164b7571c"
+    / "ApolloExplorerSrv"
+)
+DEFAULT_SERVER_SHA256 = (
+    "a0a164b7571c8f3c8c2c22e845d1674afe79b7e82c2f63f02131a1667412fb4f"
+)
+DEFAULT_LAUNCHER = ATEST_ROOT / "artifacts" / "ae_lifecycle_launcher"
+DEFAULT_LAUNCHER_SHA256 = (
+    "ac5956afad504efc1161c83a1c52342f4d76bb92ee301c9feffa5af48a733088"
+)
 AE_PORT = 30302
 MAX_SESSION_SECONDS = 1800
 
@@ -643,19 +659,19 @@ def main(argv: list[str] | None = None) -> int:
     pre = sub.add_parser("preflight")
     pre.add_argument("--target")
     pre.add_argument("--amigent", required=True)
-    pre.add_argument("--server", required=True)
-    pre.add_argument("--launcher", required=True)
-    pre.add_argument("--expected-server-sha256", required=True)
-    pre.add_argument("--expected-launcher-sha256", required=True)
+    pre.add_argument("--server", default=str(DEFAULT_SERVER))
+    pre.add_argument("--launcher", default=str(DEFAULT_LAUNCHER))
+    pre.add_argument("--expected-server-sha256", default=DEFAULT_SERVER_SHA256)
+    pre.add_argument("--expected-launcher-sha256", default=DEFAULT_LAUNCHER_SHA256)
     pre.add_argument("--out", required=True)
     run = sub.add_parser("run")
     run.add_argument("--target", required=True)
     run.add_argument("--preflight", required=True)
     run.add_argument("--amigent", required=True)
-    run.add_argument("--server", required=True)
-    run.add_argument("--launcher", required=True)
-    run.add_argument("--expected-server-sha256", required=True)
-    run.add_argument("--expected-launcher-sha256", required=True)
+    run.add_argument("--server", default=str(DEFAULT_SERVER))
+    run.add_argument("--launcher", default=str(DEFAULT_LAUNCHER))
+    run.add_argument("--expected-server-sha256", default=DEFAULT_SERVER_SHA256)
+    run.add_argument("--expected-launcher-sha256", default=DEFAULT_LAUNCHER_SHA256)
     run.add_argument("--summary", required=True)
     run.add_argument("--protected", action="append", default=[])
     args = parser.parse_args(values)

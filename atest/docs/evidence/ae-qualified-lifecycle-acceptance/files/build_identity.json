@@ -1,0 +1,19 @@
+{
+    "size_bytes":  37192,
+    "makefile":  "Amiga/Makefile",
+    "built_from_worktree_commit":  "dfb5d7a9d61a92ec553e962c7653fcca3410364f",
+    "product_source_commit":  "d6b85835022412310aa33d293f4f7ea6f3f0e0c8",
+    "historical_289d6efd_sha256":  "12b837d0d83ad696153d9714e86e862e0ddc4be9676b305d966bcc26509d929d",
+    "binary_name":  "ApolloExplorerSrv",
+    "sha256":  "a0a164b7571c8f3c8c2c22e845d1674afe79b7e82c2f63f02131a1667412fb4f",
+    "reused_historical_binary":  false,
+    "built_at":  "2026-12-08T01:11:01Z",
+    "schema":  "apolloexplorer.build_identity.v1",
+    "toolchain":  {
+                      "prefix":  "/home/ami/ApolloCrossDev/Compilers/GCC-6.50-Dev",
+                      "cflags":  "-O2 -m68040 -m68881 -ffast-math -fomit-frame-pointer -noixemul",
+                      "dumpversion":  "6.5.0b",
+                      "compiler":  "m68k-amigaos-gcc (GCC) 6.5.0b 240104120137"
+                  }
+}
+

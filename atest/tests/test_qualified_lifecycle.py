@@ -50,7 +50,14 @@ def _qualification_fixture(
         / run_id
         / "evidence"
         / "live_baseline_admission.json",
-        {"schema": "atestframework.live_baseline_admission.v1"},
+        {
+            "schema": "atestframework.live_baseline_admission.v1",
+            "run_id": run_id,
+            "target_id": target,
+            "session_id": session,
+            "objective_id": objective,
+            "free_bytes": 100,
+        },
     )
     store = DurableRetainedArtefactStore(
         root=disposition / "artefacts" / run_id
@@ -161,6 +168,10 @@ def test_historical_209728_reclaim_remains_negative_reference() -> None:
         ).read_text(encoding="utf-8")
     )
     delta = fixture["measured"]["reclaim_deficit_bytes"]
+    stages = [
+        {"stage": n, "name": f"s{n}", "status": "completed" if n != 8 else "failed", "detail": ""}
+        for n in range(1, 10)
+    ]
     verdict = acceptance.assess(
         {
             "qualification": {
@@ -171,10 +182,15 @@ def test_historical_209728_reclaim_remains_negative_reference() -> None:
             "application": {
                 "result": {
                     "functional": "FAIL",
+                    "infrastructure": "COMPLETED",
                     "cleanup": "CLEANUP_FAILED",
                     "tainted": True,
+                    "stages": stages,
                 },
-                "evidence": {"reclaim_delta_bytes": delta},
+                "evidence": {
+                    "reclaim_delta_bytes": delta,
+                    "non_reclaim_evidence_problems": [],
+                },
                 "evidence_problems": [],
                 "disposition_after": "TAINTED",
             },
@@ -186,7 +202,41 @@ def test_historical_209728_reclaim_remains_negative_reference() -> None:
     assert fixture["status"] == "open_recorded_only"
 
 
-def test_durable_application_evidence_contract(tmp_path: Path) -> None:
+def test_functional_pass_requires_measured_reclaim_within_tolerance() -> None:
+    stages = [
+        {"stage": n, "name": f"s{n}", "status": "completed", "detail": ""}
+        for n in range(1, 10)
+    ]
+    base = {
+        "qualification": {
+            "accepted": True,
+            "evidence_problems": [],
+            "application_contacted_when_blocked": False,
+        },
+        "application": {
+            "result": {
+                "functional": "PASS",
+                "infrastructure": "COMPLETED",
+                "cleanup": "CLEAN",
+                "tainted": False,
+                "stages": stages,
+            },
+            "evidence": {
+                "reclaim_delta_bytes": 0,
+                "non_reclaim_evidence_problems": [],
+            },
+            "evidence_problems": [],
+            "disposition_after": "CLEAN",
+        },
+        "managed_session": {"teardown_verified": True},
+    }
+    assert acceptance.assess(base)["verdict"] == acceptance.FUNCTIONAL_PASS
+    bad = json.loads(json.dumps(base))
+    bad["application"]["evidence"]["reclaim_delta_bytes"] = 176
+    assert acceptance.assess(bad)["verdict"] == acceptance.REJECTED
+
+
+def test_foreign_run_artefacts_are_refused(tmp_path: Path) -> None:
     from atestframework.lifecycle.durable_artefacts import DurableRetainedArtefactStore
 
     disposition = tmp_path / "disposition"
@@ -201,59 +251,165 @@ def test_durable_application_evidence_contract(tmp_path: Path) -> None:
         / run_id
         / "evidence"
         / "application_ready_baseline_admission.json",
-        {"application_run_id": run_id},
-    )
-    store = DurableRetainedArtefactStore(
-        root=disposition / "artefacts" / run_id
-    )
-    setattr(store, "require_semantic_payloads", True)
-    sequence = [
-        ("baseline_observation", "baseline"),
-        ("application_ready_baseline", "baseline"),
-        ("filesystem", "execute"),
-        ("target_health", "execute"),
-        ("process_termination", "execute"),
-        ("resources", "execute"),
-        ("filesystem", "post_cleanup"),
-        ("target_health", "post_cleanup"),
-        ("process_termination", "post_cleanup"),
-        ("resources", "post_cleanup"),
-        ("filesystem", "acquisition"),
-    ]
-    for domain, stage in sequence:
-        raw = {"observer": "fake"}
-        semantic = {"observed": True}
-        if domain == "resources" and stage == "post_cleanup":
-            raw.update(
-                baseline_free_bytes=1000,
-                final_free_bytes=1000,
-                reclaim_delta_bytes=0,
-            )
-            semantic.update(baseline_free_bytes=1000, final_free_bytes=1000)
-        store.retain(
-            domain=domain,
-            payload={
-                "binding": {
-                    "run_id": run_id,
-                    "target_id": "fresh-ae",
-                    "session_id": "session-1",
-                    "objective_id": runner.OBJECTIVE_ID,
-                    "verification_stage": stage,
-                },
-                "raw": raw,
-                "semantic": semantic,
+        {
+            "application_run_id": run_id,
+            "record": {
+                "target_id": "fresh-ae",
+                "session_id": "session-1",
+                "objective_id": runner.OBJECTIVE_ID,
+                "run_id": "qualification-run",
+                "qualification_evidence_id": "qualification-run:qualification",
+                "reading": {"total_free": 1000},
             },
-        )
-    facts, problems = acceptance.inspect_application_evidence(
+        },
+    )
+    store = DurableRetainedArtefactStore(root=disposition / "artefacts" / run_id)
+    setattr(store, "require_semantic_payloads", True)
+    store.retain(
+        domain="baseline_observation",
+        payload={
+            "binding": {
+                "run_id": "other-run",
+                "target_id": "fresh-ae",
+                "session_id": "session-1",
+                "objective_id": runner.OBJECTIVE_ID,
+                "verification_stage": "baseline",
+            },
+            "raw": {"free_bytes": 1000},
+            "semantic": {"observed": True},
+        },
+    )
+    _facts, problems = acceptance.inspect_application_evidence(
         disposition,
         run_id,
         machine_id="fresh-ae",
         session_id="session-1",
         objective_id=runner.OBJECTIVE_ID,
     )
-    assert problems == []
-    for domain, minimum in acceptance.REQUIRED_QUALIFIED_DOMAIN_MINIMA.items():
-        assert facts["domain_counts"].get(domain, 0) >= minimum
+    assert any("foreign" in p for p in problems)
+
+
+def test_durable_application_evidence_contract(tmp_path: Path) -> None:
+    from atestframework.lifecycle.durable_artefacts import DurableRetainedArtefactStore
+
+    disposition = tmp_path / "disposition"
+    run_id = "application-run"
+    machine_id = "fresh-ae"
+    _write_json(
+        disposition / "runs" / run_id / "result.json",
+        {"run_id": run_id, "functional": "PASS"},
+    )
+    _write_json(
+        disposition
+        / "runs"
+        / run_id
+        / "evidence"
+        / "application_ready_baseline_admission.json",
+        {
+            "application_run_id": run_id,
+            "record": {
+                "target_id": machine_id,
+                "session_id": "session-1",
+                "objective_id": runner.OBJECTIVE_ID,
+                "run_id": "qualification-run",
+                "qualification_evidence_id": "qualification-run:qualification",
+                "reading": {"total_free": 1000},
+            },
+        },
+    )
+    _write_json(
+        disposition
+        / "runs"
+        / run_id
+        / "evidence"
+        / "live_baseline_admission.json",
+        {
+            "run_id": run_id,
+            "target_id": machine_id,
+            "session_id": "session-1",
+            "objective_id": runner.OBJECTIVE_ID,
+            "free_bytes": 1000,
+            "markers": {"live_baseline_target_id": machine_id},
+        },
+    )
+    store = DurableRetainedArtefactStore(
+        root=disposition / "artefacts" / run_id
+    )
+    setattr(store, "require_semantic_payloads", True)
+    sequence = [
+        ("baseline_observation", "baseline", {"free_bytes": 1000}),
+        ("application_ready_baseline", "baseline", {"observed": True}),
+        ("filesystem", "execute", {"presence_status": "present", "still_present": ["RAM:x"]}),
+        (
+            "target_health",
+            "execute",
+            {"software_failure_tokens_present": False, "observation_quality": "ok"},
+        ),
+        (
+            "process_termination",
+            "execute",
+            {
+                "shutdown_protocol_verified": True,
+                "orderly_shutdown_acknowledged": True,
+                "listen_port_open": False,
+                "classification": "ORDERLY",
+            },
+        ),
+        ("resources", "execute", {"baseline_free_bytes": 1000, "final_free_bytes": 900, "reclaim_delta_bytes": 100}),
+        (
+            "filesystem",
+            "post_cleanup",
+            {"presence_status": "confirmed_absent", "still_present": []},
+        ),
+        (
+            "target_health",
+            "post_cleanup",
+            {"software_failure_tokens_present": False},
+        ),
+        (
+            "process_termination",
+            "post_cleanup",
+            {
+                "listen_port_open": False,
+                "classification": "ORDERLY",
+                "orderly_shutdown_acknowledged": True,
+            },
+        ),
+        (
+            "resources",
+            "post_cleanup",
+            {
+                "baseline_free_bytes": 1000,
+                "final_free_bytes": 1000,
+                "reclaim_delta_bytes": 0,
+            },
+        ),
+    ]
+    for domain, stage, raw in sequence:
+        store.retain(
+            domain=domain,
+            payload={
+                "binding": {
+                    "run_id": run_id,
+                    "target_id": machine_id
+                    if domain in {"baseline_observation", "application_ready_baseline"}
+                    else acceptance.APPLICATION_WORKLOAD_TARGET_ID,
+                    "session_id": "session-1",
+                    "objective_id": runner.OBJECTIVE_ID,
+                    "verification_stage": stage,
+                },
+                "raw": raw,
+                "semantic": {"observed": True, "still_present": raw.get("still_present", [])},
+            },
+        )
+    facts, problems = acceptance.inspect_application_evidence(
+        disposition,
+        run_id,
+        machine_id=machine_id,
+        session_id="session-1",
+        objective_id=runner.OBJECTIVE_ID,
+    )
+    assert problems == [], problems
     assert facts["reclaim_delta_bytes"] == 0
 
 

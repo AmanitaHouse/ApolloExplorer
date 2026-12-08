@@ -1,0 +1,49 @@
+{
+  "schema": "apolloexplorer.qualified_lifecycle_invocation.v1",
+  "objective_id": "APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE",
+  "framework_commit": "e05575f25bdce78c28340e94e3c2e1079c0192de",
+  "registered_target": "amigaos31-a4000-ae-1",
+  "managed_session": {
+    "session_id": "disposable-amigaos31-a4000-ae-1-58d2e14aa478",
+    "status": "COMPLETED_TEARDOWN_VERIFIED",
+    "teardown_verified": true
+  },
+  "qualification": {
+    "run_id": "053ba244-fbf4-4d33-8442-f1af7444f3f2",
+    "accepted": true,
+    "functional": "PASS",
+    "profile_verdict": "ACCEPT"
+  },
+  "application": {
+    "run_id": "235c6bf4-6662-4051-9fd9-16d0c09b36a2",
+    "functional": "FAIL",
+    "cleanup": "CLEANUP_FAILED",
+    "tainted": true,
+    "disposition_after": "TAINTED",
+    "stages_6_detail": {
+      "stage": 6,
+      "name": "evaluate_assertions",
+      "status": "completed",
+      "detail": "assertions satisfied"
+    },
+    "stages_8_detail": {
+      "stage": 8,
+      "name": "cleanup_and_verify",
+      "status": "failed",
+      "detail": "free_bytes delta 176 exceeds tolerance 64 (final=9554864 baseline=9555040)"
+    },
+    "reclaim_delta_bytes": 176,
+    "reclaim_baseline_free_bytes": 9555040,
+    "reclaim_final_free_bytes": 9554864
+  },
+  "acceptance": {
+    "schema": "apolloexplorer.qualified_lifecycle_acceptance.v1",
+    "scope": "qualified_environment",
+    "verdict": "DEFECT_DETECTION_DEMONSTRATED",
+    "exit_code": 2,
+    "teardown_verified": true,
+    "evidence_problems": []
+  },
+  "protected_records_unchanged": true,
+  "historical_run_289d6efd_reclassified": false
+}

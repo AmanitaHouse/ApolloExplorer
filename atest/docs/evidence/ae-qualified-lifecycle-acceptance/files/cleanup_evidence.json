@@ -1,0 +1,16 @@
+{
+  "name": "cleanup",
+  "stage": 8,
+  "payload": {
+    "result": {
+      "phase": "cleanup",
+      "paths": [],
+      "owned_paths": [],
+      "free_bytes": 9554864
+    },
+    "verify": [
+      "free_bytes delta 176 exceeds tolerance 64 (final=9554864 baseline=9555040)"
+    ]
+  },
+  "note": ""
+}

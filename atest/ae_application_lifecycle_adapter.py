@@ -128,7 +128,13 @@ LIFECYCLE_OP = "observe_application_lifecycle"
 FIXTURE = json.loads(
     (ATEST_ROOT / "fixtures" / "ram_dir_fixture.json").read_text(encoding="utf-8")
 )
-DEFAULT_SERVER = ATEST_ROOT / "artifacts" / "ApolloExplorerSrv"
+DEFAULT_SERVER = (
+    ATEST_ROOT
+    / "artifacts"
+    / "builds"
+    / "d6b8583-a0a164b7571c"
+    / "ApolloExplorerSrv"
+)
 DEFAULT_LAUNCHER = ATEST_ROOT / "artifacts" / "ae_lifecycle_launcher"
 DEFAULT_ARTEFACT_ROOT = ATEST_ROOT / "evidence" / "adoption" / "artefacts"
 
@@ -160,6 +166,50 @@ def _utc_now() -> str:
 
 def _norm_dir(path: str) -> str:
     return path.rstrip("/") + "/"
+
+
+class _OwnershipUnavailable(Exception):
+    """The listing needed to establish ownership failed or was ambiguous."""
+
+
+def _directory_present(list_dir: Any, parent: str, name: str) -> bool:
+    """Return directory presence from its parent's successful listing."""
+    try:
+        entries = list(list_dir(parent))
+    except Exception as exc:  # noqa: BLE001
+        raise _OwnershipUnavailable(f"listing {parent} failed: {exc}") from exc
+    present = False
+    for entry in entries:
+        entry_name = entry.get("name") if isinstance(entry, dict) else None
+        if not isinstance(entry_name, str) or not entry_name:
+            raise _OwnershipUnavailable(f"unrecognised entry in {parent} listing")
+        if entry_name.lower() != name.lower():
+            continue
+        kind = entry.get("type")
+        if kind is not None and str(kind).upper() not in {"DIR", "DRAWER"}:
+            raise _OwnershipUnavailable(
+                f"{name} in {parent} exists and is not a directory"
+            )
+        present = True
+    return present
+
+
+def _nested_directory_present(list_dir: Any, path: str) -> bool:
+    """Check a nested drawer without listing a parent known to be absent."""
+    leaf = path.rstrip("/")
+    if ":" not in leaf:
+        raise _OwnershipUnavailable(f"path is not Amiga absolute: {path}")
+    volume, rest = leaf.split(":", 1)
+    parts = [part for part in rest.split("/") if part]
+    if not parts:
+        raise _OwnershipUnavailable(f"cannot assess volume root: {path}")
+    current = f"{volume}:"
+    for index, part in enumerate(parts):
+        if not _directory_present(list_dir, current, part):
+            return False
+        if index < len(parts) - 1:
+            current = f"{current}{part}" if current.endswith(":") else f"{current}/{part}"
+    return True
 
 
 @dataclass
@@ -226,7 +276,10 @@ class AeApplicationLifecycleAdapter:
     scratch_used_bytes: int = 0
     _contact_count: int = 0
     _acquired_dirs: list[str] = field(default_factory=list)
-    _created_session_parent: bool = False
+    owned_workspace_parent: str | None = None
+    workspace_parent_events: list[dict[str, Any]] = field(default_factory=list)
+    workspace_leaf_events: list[dict[str, Any]] = field(default_factory=list)
+    workspace_ownership_unestablished: list[str] = field(default_factory=list)
     _server_started: bool = False
     _shutdown_sent: bool = False
     _shutdown_ack: dict[str, Any] | None = None
@@ -333,7 +386,10 @@ class AeApplicationLifecycleAdapter:
         self.lifecycle_session_id = session_id
         self.lifecycle_max_tolerance = self._clamp(max_reclaim_tolerance_bytes)
         self._acquired_dirs = []
-        self._created_session_parent = False
+        self.owned_workspace_parent = None
+        self.workspace_parent_events.clear()
+        self.workspace_leaf_events.clear()
+        self.workspace_ownership_unestablished.clear()
         self._server_started = False
         self._shutdown_sent = False
         self._shutdown_ack = None
@@ -588,36 +644,28 @@ class AeApplicationLifecycleAdapter:
                 path = _norm_dir(str(op.args["path"]))
                 if path != SESSION_PATH:
                     raise AdapterError(f"refusing prepare mkdir of unauthorised path {path}")
-                # MakeDir is not mkdir -p; only remove parent on cleanup if we created it.
-                parent_raw, _ = observe_filesystem_path(
-                    helpers["list_dir"],
-                    _SESSION_PARENT,
-                    expect_present=False,
-                    observer="ae.amiga_list",
-                )
-                parent_status = str(parent_raw.get("presence_status") or "")
-                if parent_status == "confirmed_absent":
-                    helpers["mkdir"](_SESSION_PARENT)
-                    self._created_session_parent = True
-                elif parent_status in {"present", "empty_listing_ambiguous"}:
-                    self._created_session_parent = False
-                else:
+                if path in self.owned_paths:
+                    raise AdapterError(f"refusing duplicate prepare of {path}")
+                # MakeDir is not mkdir -p. Own the parent only when observed absent
+                # then created here; never claim ownership of pre-existing parents.
+                self._acquire_workspace_parent(helpers)
+                self._acquire_workspace_leaf(helpers, path, authorised_op="mkdir")
+                try:
+                    helpers["put_bytes"](_SESSION_MARKER_BYTES, SESSION_MARKER)
+                except Exception as exc:  # noqa: BLE001
                     raise AdapterError(
-                        f"cannot verify parent path {_SESSION_PARENT} before mkdir "
-                        f"({parent_status}: {parent_raw.get('error', '')})"
-                    )
-                helpers["mkdir"](path.rstrip("/"))
-                helpers["put_bytes"](_SESSION_MARKER_BYTES, SESSION_MARKER)
-                self.paths.update({path, SESSION_MARKER})
-                self.owned_paths.update({path, SESSION_MARKER})
+                        f"workspace marker write failed after acquiring {path}: {exc}"
+                    ) from exc
+                self.paths.add(SESSION_MARKER)
+                self.owned_paths.add(SESSION_MARKER)
                 self.allocations[SESSION_MARKER] = len(_SESSION_MARKER_BYTES)
                 self.scratch_used_bytes += len(_SESSION_MARKER_BYTES)
-                self._acquire_dir(helpers, path, authorised_op="mkdir")
         return {
             "phase": "prepare",
             "paths": sorted(self.paths),
             "owned_paths": sorted(self.owned_paths),
             "free_bytes": self.free_bytes,
+            "workspace_parent": self._workspace_parent_summary(),
         }
 
     # ------------------------------------------------------------------
@@ -679,7 +727,6 @@ class AeApplicationLifecycleAdapter:
                         f"({state}) — isolation refusal (not session-owned)"
                     )
 
-            helpers["mkdir"](SERVER_DIR)
             self._acquire_dir(helpers, SERVER_DIR, authorised_op=LIFECYCLE_OP)
             helpers["put_bytes"](server_bytes, SERVER_AMIGA_PATH)
             self.paths.add(SERVER_AMIGA_PATH)
@@ -687,7 +734,6 @@ class AeApplicationLifecycleAdapter:
             self.allocations[SERVER_AMIGA_PATH] = len(server_bytes)
             self.scratch_used_bytes += len(server_bytes)
 
-            helpers["mkdir"](FIXTURE_DIR)
             self._acquire_dir(helpers, FIXTURE_DIR, authorised_op=LIFECYCLE_OP)
             helpers["put_bytes"](_MARKER_BYTES, MARKER_PATH)
             helpers["mkdir"](SUBDIR_PATH)
@@ -888,30 +934,13 @@ class AeApplicationLifecycleAdapter:
         with self._helpers(screen=False) as helpers:
             # Owned AE trees (children first) — only paths this session acquired.
             for tree in (FIXTURE_DIR, SERVER_DIR):
-                if tree in self.owned_paths:
-                    self._delete_tree(helpers, tree)
+                if tree in self.owned_paths or tree in self._acquired_dirs:
+                    self._delete_owned_tree(helpers, tree)
             if authorised_session:
                 for target in (SESSION_MARKER, SESSION_PATH.rstrip("/")):
-                    try:
-                        helpers["delete"](target)
-                    except Exception:  # noqa: BLE001
-                        pass
-                if self._created_session_parent:
-                    try:
-                        entries = helpers["list_dir"](_SESSION_PARENT) or []
-                        remaining = [
-                            e
-                            for e in entries
-                            if (
-                                (e.get("name") if isinstance(e, dict) else str(e))
-                                not in {"", ".", ".."}
-                            )
-                        ]
-                        if not remaining:
-                            helpers["delete"](_SESSION_PARENT)
-                            self._created_session_parent = False
-                    except Exception:  # noqa: BLE001
-                        pass
+                    if target in self.owned_paths or _norm_dir(target) in self.owned_paths:
+                        self._delete_owned_path(helpers, target)
+                self._release_workspace_parent(helpers)
             # Prune ownership only for paths confirmed absent.
             for path in sorted(self.owned_paths):
                 state, _ = self._probe_path(helpers, path)
@@ -927,6 +956,7 @@ class AeApplicationLifecycleAdapter:
             "paths": sorted(self.paths),
             "owned_paths": sorted(self.owned_paths),
             "free_bytes": self.free_bytes,
+            "workspace_parent": self._workspace_parent_summary(),
         }
 
     def cleanup_safe(self) -> tuple[bool, str]:
@@ -941,12 +971,35 @@ class AeApplicationLifecycleAdapter:
         issues: list[str] = []
         if self._port_open(self.ae_listen_port):
             issues.append(f"AE port {self.ae_listen_port} still open")
+        if self.owned_paths:
+            issues.append(f"owned artefacts remain: {sorted(self.owned_paths)}")
+        if self.owned_workspace_parent is not None:
+            issues.append(
+                f"owned workspace parent remains: {self.owned_workspace_parent}"
+            )
+        if self.workspace_ownership_unestablished:
+            issues.append(
+                "workspace ownership unestablished after failed creation: "
+                f"{self.workspace_ownership_unestablished}"
+            )
         self._before_contact()
         with self._helpers(screen=False) as helpers:
             for path in sorted(set(self._acquired_dirs) | set(self.owned_paths)):
                 state, _ = self._probe_path(helpers, path)
                 if state != "absent":
                     issues.append(f"owned path not confirmed absent: {path} ({state})")
+            # Independently verify owned parent absence when this run created it.
+            created_parent = any(
+                e.get("path") == _SESSION_PARENT and e.get("outcome") == "created_owned"
+                for e in self.workspace_parent_events
+            )
+            if created_parent:
+                state, detail = self._probe_path(helpers, _SESSION_PARENT)
+                if state != "absent":
+                    issues.append(
+                        f"owned workspace parent {_SESSION_PARENT} not confirmed "
+                        f"absent ({state}: {detail})"
+                    )
         tolerance = self._clamp(self.lifecycle_max_tolerance)
         reclaim_baseline = (
             int(reclaim_baseline_free_bytes)
@@ -1307,13 +1360,144 @@ class AeApplicationLifecycleAdapter:
             notes="ApolloExplorer server lifecycle on disposable WinUAE",
         )
 
-    def _acquire_dir(
+    def _acquire_workspace_parent(self, helpers: dict[str, Any]) -> None:
+        if self.owned_workspace_parent is not None:
+            return
+        event: dict[str, Any] = {
+            "event": "acquire",
+            "path": _SESSION_PARENT,
+            "observed_at": _utc_now(),
+        }
+        self.workspace_parent_events.append(event)
+        try:
+            present = _directory_present(helpers["list_dir"], "RAM:", "atest")
+        except _OwnershipUnavailable as exc:
+            event["outcome"] = "refused_ownership_unavailable"
+            event["error"] = str(exc)
+            raise AdapterError(
+                f"refusing prepare before mutation: ownership of {_SESSION_PARENT} "
+                f"cannot be established ({exc})"
+            ) from exc
+        if present:
+            event["outcome"] = "pre_existing_not_owned"
+            return
+        try:
+            helpers["mkdir"](_SESSION_PARENT)
+        except Exception as exc:  # noqa: BLE001
+            event["outcome"] = "mkdir_failed_ownership_unestablished"
+            event["error"] = str(exc)
+            self.workspace_ownership_unestablished.append(_SESSION_PARENT)
+            raise AdapterError(
+                f"workspace parent {_SESSION_PARENT} creation failed; its presence "
+                f"and ownership are unestablished ({exc})"
+            ) from exc
+        event["outcome"] = "created_owned"
+        self.owned_workspace_parent = _SESSION_PARENT
+
+    def _acquire_workspace_leaf(
         self, helpers: dict[str, Any], path: str, *, authorised_op: str
     ) -> None:
-        """Retain observed presence of a freshly created owned dir; report it."""
-        state, err = self._probe_path(helpers, path)
-        if state == "absent":
-            raise AdapterError(f"owned path {path} not present after creation")
+        leaf = path.rstrip("/")
+        event: dict[str, Any] = {
+            "event": "acquire",
+            "path": leaf,
+            "observed_at": _utc_now(),
+        }
+        self.workspace_leaf_events.append(event)
+        if self.owned_workspace_parent is not None:
+            event["absence_basis"] = "parent_created_by_run"
+        else:
+            try:
+                present = _nested_directory_present(helpers["list_dir"], leaf)
+            except _OwnershipUnavailable as exc:
+                event["outcome"] = "refused_ownership_unavailable"
+                event["error"] = str(exc)
+                raise AdapterError(
+                    f"refusing prepare before mutation: ownership of {leaf} "
+                    f"cannot be established ({exc})"
+                ) from exc
+            if present:
+                event["outcome"] = "refused_pre_existing"
+                raise AdapterError(
+                    f"refusing prepare: {leaf} already exists and is not owned by this run"
+                )
+            event["absence_basis"] = "observed_absent"
+        try:
+            helpers["mkdir"](leaf)
+        except Exception as exc:  # noqa: BLE001
+            event["outcome"] = "mkdir_failed_ownership_unestablished"
+            event["error"] = str(exc)
+            self.workspace_ownership_unestablished.append(leaf)
+            raise AdapterError(
+                f"workspace {leaf} creation failed; its presence and ownership "
+                f"are unestablished ({exc})"
+            ) from exc
+        event["outcome"] = "created_owned"
+        self.paths.add(path)
+        self.owned_paths.add(path)
+        self._retain_acquisition(
+            path,
+            authorised_op=authorised_op,
+            presence_status="present",
+            error="",
+            absence_basis=str(event.get("absence_basis") or "created_owned"),
+        )
+
+    def _release_workspace_parent(self, helpers: dict[str, Any]) -> None:
+        parent = self.owned_workspace_parent
+        if parent is None:
+            return
+        event: dict[str, Any] = {
+            "event": "release",
+            "path": parent,
+            "observed_at": _utc_now(),
+        }
+        try:
+            entries = list(helpers["list_dir"](parent) or [])
+        except Exception as exc:  # noqa: BLE001
+            event["outcome"] = "retained_listing_failed"
+            event["error"] = str(exc)
+            self.workspace_parent_events.append(event)
+            return
+        remaining = [
+            str(e.get("name") if isinstance(e, dict) else e)
+            for e in entries
+            if str(e.get("name") if isinstance(e, dict) else e) not in {"", ".", ".."}
+        ]
+        if remaining:
+            event["outcome"] = "retained_not_empty"
+            event["entries"] = sorted(remaining)
+            self.workspace_parent_events.append(event)
+            return
+        try:
+            helpers["delete"](parent)
+        except Exception as exc:  # noqa: BLE001
+            event["outcome"] = "delete_failed"
+            event["error"] = str(exc)
+            self.workspace_parent_events.append(event)
+            return
+        self.owned_workspace_parent = None
+        event["outcome"] = "removed"
+        self.workspace_parent_events.append(event)
+
+    def _workspace_parent_summary(self) -> dict[str, Any]:
+        return {
+            "path": _SESSION_PARENT,
+            "owned": self.owned_workspace_parent is not None,
+            "events": [dict(e) for e in self.workspace_parent_events],
+            "leaf_events": [dict(e) for e in self.workspace_leaf_events],
+            "ownership_unestablished": list(self.workspace_ownership_unestablished),
+        }
+
+    def _retain_acquisition(
+        self,
+        path: str,
+        *,
+        authorised_op: str,
+        presence_status: str,
+        error: str,
+        absence_basis: str,
+    ) -> None:
         record = self.artefact_store.retain(
             domain="filesystem",
             payload={
@@ -1323,8 +1507,9 @@ class AeApplicationLifecycleAdapter:
                     "path": path,
                     "authorised_op": authorised_op,
                     "observed_at": _utc_now(),
-                    "presence_status": "present" if state == "present" else state,
-                    "error": err,
+                    "presence_status": presence_status,
+                    "error": error,
+                    "absence_basis": absence_basis,
                 },
                 "semantic": {"owned_paths": [path], "still_present": [path]},
             },
@@ -1341,6 +1526,107 @@ class AeApplicationLifecycleAdapter:
                 authorised_op=authorised_op,
             )
         )
+
+    def _acquire_dir(
+        self, helpers: dict[str, Any], path: str, *, authorised_op: str
+    ) -> None:
+        """Own a directory only after confirmed pre-create absence and mkdir."""
+        try:
+            present = _nested_directory_present(helpers["list_dir"], path)
+        except _OwnershipUnavailable as exc:
+            raise AdapterError(
+                f"refusing acquisition of {path}: ownership cannot be established "
+                f"({exc})"
+            ) from exc
+        if present:
+            raise AdapterError(
+                f"refusing acquisition of pre-existing unowned path {path}"
+            )
+        try:
+            helpers["mkdir"](path.rstrip("/"))
+        except Exception as exc:  # noqa: BLE001
+            self.workspace_ownership_unestablished.append(path)
+            raise AdapterError(
+                f"creation of {path} failed; ownership unestablished ({exc})"
+            ) from exc
+        self._retain_acquisition(
+            path,
+            authorised_op=authorised_op,
+            presence_status="present",
+            error="",
+            absence_basis="observed_absent_then_created",
+        )
+
+    def _delete_owned_path(self, helpers: dict[str, Any], path: str) -> None:
+        """Delete one owned path; failures remain for verify_cleanup."""
+        normalised = path.rstrip("/")
+        if (
+            normalised not in {p.rstrip("/") for p in self.owned_paths}
+            and _norm_dir(path) not in self.owned_paths
+            and path not in self.owned_paths
+        ):
+            raise CleanupError(f"refusing delete of unowned path {path}")
+        try:
+            helpers["delete"](normalised)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _delete_owned_tree(self, helpers: dict[str, Any], path: str) -> None:
+        """Delete an owned directory tree (children first); never touch unowned roots."""
+        if path not in self.owned_paths and path not in self._acquired_dirs:
+            raise CleanupError(f"refusing tree delete of unowned path {path}")
+        state, _ = self._probe_path(helpers, path)
+        if state == "absent":
+            return
+        try:
+            entries = helpers["list_dir"](path) or []
+        except Exception:  # noqa: BLE001
+            entries = []
+        for ent in entries:
+            name = ent.get("name") if isinstance(ent, dict) else None
+            if not name or name in {".", ".."}:
+                continue
+            child = path.rstrip("/") + "/" + name
+            kind = str(ent.get("type") or "").upper()
+            if "DIR" in kind or "DRAWER" in kind:
+                # Children under an owned root are session residue, not separately
+                # registered ownership records.
+                self._delete_tree_child(helpers, child)
+            else:
+                try:
+                    helpers["delete"](child)
+                except Exception:  # noqa: BLE001
+                    pass
+        try:
+            helpers["delete"](path)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _delete_tree_child(self, helpers: dict[str, Any], path: str) -> None:
+        state, _ = self._probe_path(helpers, path)
+        if state == "absent":
+            return
+        try:
+            entries = helpers["list_dir"](path) or []
+        except Exception:  # noqa: BLE001
+            entries = []
+        for ent in entries:
+            name = ent.get("name") if isinstance(ent, dict) else None
+            if not name or name in {".", ".."}:
+                continue
+            child = path.rstrip("/") + "/" + name
+            kind = str(ent.get("type") or "").upper()
+            if "DIR" in kind or "DRAWER" in kind:
+                self._delete_tree_child(helpers, child)
+            else:
+                try:
+                    helpers["delete"](child)
+                except Exception:  # noqa: BLE001
+                    pass
+        try:
+            helpers["delete"](path)
+        except Exception:  # noqa: BLE001
+            pass
 
     # ------------------------------------------------------------------
     # Protocol-adjacent helpers

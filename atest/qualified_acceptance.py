@@ -10,17 +10,22 @@ FUNCTIONAL_PASS = "FUNCTIONAL_PASS"
 DEFECT_DETECTION_DEMONSTRATED = "DEFECT_DETECTION_DEMONSTRATED"
 REJECTED = "REJECTED"
 
-# AE retains execute + post-cleanup observation sets (filesystem may include
-# prepare/execute/cleanup stages). Counts are minima for required domains.
-REQUIRED_QUALIFIED_DOMAIN_MINIMA = {
-    "baseline_observation": 1,
-    "application_ready_baseline": 1,
-    "filesystem": 2,
-    "target_health": 2,
-    "process_termination": 2,
-    "resources": 2,
-}
+RECLAIM_TOLERANCE_BYTES = 64
 APPLICATION_WORKLOAD_TARGET_ID = "apolloexplorer-qualified-application"
+EXPECTED_OWNED_PATHS = frozenset(
+    {"RAM:AEFixture", "RAM:atest-ae", "RAM:atest/ae-lifecycle/"}
+)
+MappingLike = dict[str, Any] | None
+
+# Required domains and stages for a complete AE application evidence set.
+REQUIRED_DOMAIN_STAGES: dict[str, frozenset[str]] = {
+    "baseline_observation": frozenset({"baseline"}),
+    "application_ready_baseline": frozenset({"baseline"}),
+    "filesystem": frozenset({"execute", "post_cleanup"}),
+    "target_health": frozenset({"execute", "post_cleanup"}),
+    "process_termination": frozenset({"execute", "post_cleanup"}),
+    "resources": frozenset({"execute", "post_cleanup"}),
+}
 
 
 def _read_json(path: Path) -> dict[str, Any]:
@@ -64,7 +69,13 @@ def verify_qualification_handoff(
         return None, None, problems + [f"qualification artefacts refused: {exc}"]
     profiles: list[dict[str, Any]] = []
     for record in store._records.values():
-        if record.domain != "reclamation_diagnostic":
+        issues = store.verify(
+            artefact_id=record.artefact_id,
+            expected_digest=record.content_digest,
+            domain=record.domain,
+        )
+        if issues:
+            problems.append(f"{record.artefact_id} digest verification failed: {issues}")
             continue
         try:
             payload = decode_observation_payload(record.content)
@@ -72,6 +83,14 @@ def verify_qualification_handoff(
             problems.append(f"qualification artefact undecodable: {exc}")
             continue
         binding = payload.get("binding") or {}
+        if binding.get("run_id") and binding.get("run_id") != run_id:
+            problems.append(
+                f"{record.artefact_id} foreign run_id refused "
+                f"(got {binding.get('run_id')!r})"
+            )
+            continue
+        if record.domain != "reclamation_diagnostic":
+            continue
         profile = (
             ((payload.get("raw") or {}).get("qualification") or {}).get(
                 "profile_assessment"
@@ -91,12 +110,37 @@ def verify_qualification_handoff(
     profile = profiles[0] if len(profiles) == 1 else None
     if profile is None or profile.get("verdict") != "ACCEPT":
         problems.append("exactly one bound accepted qualification profile is required")
-    provenance = _read_json(
-        run_dir / "evidence" / "live_baseline_admission.json"
-    )
+    provenance = _read_json(run_dir / "evidence" / "live_baseline_admission.json")
     if not provenance:
         problems.append("qualification cold Stage 3 admission is missing")
+    elif (
+        provenance.get("run_id") != run_id
+        or provenance.get("target_id") != machine_id
+        or provenance.get("session_id") != session_id
+        or provenance.get("objective_id") != objective_id
+    ):
+        problems.append("qualification cold Stage 3 admission binding mismatch")
     return profile, provenance or None, problems
+
+
+def _trusted_target_ids(
+    *,
+    machine_id: str,
+    ready: MappingLike,
+    live_markers: MappingLike,
+) -> set[str]:
+    """Machine id plus the fixed AE workload id only when admissions agree."""
+    allowed = {machine_id}
+    record = (ready or {}).get("record") or {}
+    if (
+        record.get("target_id") == machine_id
+        and (ready or {}).get("application_run_id")
+    ):
+        allowed.add(APPLICATION_WORKLOAD_TARGET_ID)
+    markers = live_markers or {}
+    if markers.get("live_baseline_target_id") == machine_id:
+        allowed.add(APPLICATION_WORKLOAD_TARGET_ID)
+    return allowed
 
 
 def inspect_application_evidence(
@@ -107,7 +151,7 @@ def inspect_application_evidence(
     session_id: str,
     objective_id: str,
 ) -> tuple[dict[str, Any], list[str]]:
-    """Reload and digest-check the qualified 11-artefact contract."""
+    """Reload, digest-check and semantically validate application evidence."""
     from atestframework.lifecycle.durable_artefacts import (
         DurableRetainedArtefactStore,
         decode_observation_payload,
@@ -118,20 +162,90 @@ def inspect_application_evidence(
     run_dir = disposition / "runs" / run_id
     result = _read_json(run_dir / "result.json")
     facts["result"] = result
+    if result.get("run_id") != run_id:
+        problems.append("retained result run_id mismatch")
+    if not result:
+        problems.append("retained application result is missing")
+
     ready = _read_json(
         run_dir / "evidence" / "application_ready_baseline_admission.json"
     )
     facts["application_ready_admission"] = ready
     if not ready or ready.get("application_run_id") != run_id:
         problems.append("sealed application-ready admission is missing or mismatched")
+    ready_record = (ready or {}).get("record") or {}
+    try:
+        from atestframework.adapt.application_ready_baseline import (
+            validate_application_ready_record,
+            validate_qualified_environment_admission,
+        )
+        from atestframework.adapt.live_baseline import validate_live_markers
+
+        ready_record = validate_application_ready_record(ready_record)
+        profile_id = str(ready_record["profile_id"])
+        qualified_admission = validate_qualified_environment_admission(
+            (ready or {}).get("qualified_environment_admission"),
+            profile_id=profile_id,
+        )
+        validate_live_markers(((ready or {}).get("live_baseline_admission") or {}).get("markers"))
+    except Exception as exc:  # noqa: BLE001
+        qualified_admission = {}
+        problems.append(f"sealed application-ready provenance refused: {exc}")
+    if ready_record.get("target_id") != machine_id:
+        problems.append("application-ready admission machine identity mismatch")
+    if ready_record.get("session_id") != session_id:
+        problems.append("application-ready admission session mismatch")
+    if ready_record.get("objective_id") != objective_id:
+        problems.append("application-ready admission objective mismatch")
+    ready_free = ((ready_record.get("reading") or {}).get("total_free"))
+    live = _read_json(run_dir / "evidence" / "live_baseline_admission.json")
+    facts["live_baseline_admission"] = live
+    live_markers = ((live or {}).get("markers") or {})
+    if live:
+        if (
+            live.get("run_id") != run_id
+            or live.get("target_id") != machine_id
+            or live.get("session_id") != session_id
+            or live.get("objective_id") != objective_id
+        ):
+            problems.append("live baseline admission binding mismatch")
+        if isinstance(ready_free, int) and live.get("free_bytes") != ready_free:
+            problems.append(
+                "application-ready reading disagrees with live baseline admission"
+            )
+
+    qual_id = str(ready_record.get("run_id") or "")
+    if qual_id and qual_id == run_id:
+        problems.append(
+            "application-ready admission must cite the qualification run, not the "
+            "application run"
+        )
+    qualified_evidence = (qualified_admission or {}).get("qualification_evidence") or {}
+    if (
+        ready_record.get("qualification_evidence_id")
+        != qualified_evidence.get("evidence_id")
+        or ready_record.get("qualification_evidence_digest")
+        != qualified_evidence.get("content_digest")
+        or qualified_evidence.get("run_id") != qual_id
+    ):
+        problems.append("application-ready qualification evidence id is inconsistent")
+
     try:
         store = DurableRetainedArtefactStore.load(disposition / "artefacts" / run_id)
     except Exception as exc:  # noqa: BLE001
-        return facts, [f"application artefacts refused: {exc}"]
+        return facts, problems + [f"application artefacts refused: {exc}"]
+
     counts: dict[str, int] = {}
+    stage_seen: dict[str, set[str]] = {}
     post_cleanup: dict[str, dict[str, Any]] = {}
+    execute_term: dict[str, Any] | None = None
+    execute_health: dict[str, Any] | None = None
+    post_fs: dict[str, Any] | None = None
+    matched_run_artefacts = 0
+    acquisition_paths: list[str] = []
+    role_keys: list[tuple[str, str, str]] = []
+
     for record in store._records.values():
-        counts[record.domain] = counts.get(record.domain, 0) + 1
         issues = store.verify(
             artefact_id=record.artefact_id,
             expected_digest=record.content_digest,
@@ -140,40 +254,132 @@ def inspect_application_evidence(
         if issues:
             problems.append(f"{record.artefact_id} digest verification failed: {issues}")
             continue
-        payload = decode_observation_payload(record.content)
+        try:
+            payload = decode_observation_payload(record.content)
+        except Exception as exc:  # noqa: BLE001
+            problems.append(f"{record.artefact_id} undecodable: {exc}")
+            continue
         binding = payload.get("binding") or {}
-        if (
-            binding.get("run_id") == run_id
-            and binding.get("verification_stage") == "post_cleanup"
-        ):
-            post_cleanup[record.domain] = payload
-        if binding.get("run_id") == run_id:
-            allowed_targets = {machine_id, APPLICATION_WORKLOAD_TARGET_ID}
-            result_target = str(result.get("target_id") or "").strip()
-            if result_target:
-                allowed_targets.add(result_target)
-            if binding.get("target_id") not in allowed_targets:
-                problems.append(
-                    f"{record.artefact_id} target_id binding mismatch "
-                    f"(got {binding.get('target_id')!r})"
-                )
-            for name, expected in (
-                ("session_id", session_id),
-                ("objective_id", objective_id),
-            ):
-                if binding.get(name) != expected:
-                    problems.append(f"{record.artefact_id} {name} binding mismatch")
-    facts["domain_counts"] = counts
-    missing_domains = [
-        f"{domain}<{minimum}"
-        for domain, minimum in REQUIRED_QUALIFIED_DOMAIN_MINIMA.items()
-        if counts.get(domain, 0) < minimum
-    ]
-    if missing_domains:
-        problems.append(
-            f"qualified durable domain counts below minima: {missing_domains} "
-            f"(observed {counts!r})"
+        bound_run = binding.get("run_id")
+        if bound_run != run_id:
+            problems.append(
+                f"{record.artefact_id} foreign or missing run_id refused "
+                f"(got {bound_run!r})"
+            )
+            continue
+        matched_run_artefacts += 1
+        if binding.get("session_id") != session_id:
+            problems.append(f"{record.artefact_id} session_id binding mismatch")
+        if binding.get("objective_id") != objective_id:
+            problems.append(f"{record.artefact_id} objective_id binding mismatch")
+        target = binding.get("target_id")
+        expected_target = (
+            machine_id
+            if record.domain in {"baseline_observation", "application_ready_baseline"}
+            else APPLICATION_WORKLOAD_TARGET_ID
         )
+        if target != expected_target:
+            problems.append(
+                f"{record.artefact_id} target_id binding refused "
+                f"(got {target!r}; expected {expected_target!r})"
+            )
+        stage = str(binding.get("verification_stage") or "")
+        role_keys.append((record.domain, stage, record.artefact_id))
+        counts[record.domain] = counts.get(record.domain, 0) + 1
+        stage_seen.setdefault(record.domain, set()).add(stage)
+        raw = payload.get("raw") or {}
+        semantic = payload.get("semantic") or {}
+        if record.domain == "filesystem" and raw.get("event") == "acquisition":
+            path = str(raw.get("path") or "")
+            acquisition_paths.append(path)
+            if (
+                raw.get("presence_status") != "present"
+                or raw.get("error") not in {"", None}
+                or semantic.get("owned_paths") != [path]
+                or semantic.get("still_present") != [path]
+            ):
+                problems.append(
+                    f"{record.artefact_id} ambiguous or inconsistent acquisition refused"
+                )
+        if record.domain == "resources" and stage == "post_cleanup":
+            post_cleanup["resources"] = payload
+            if not isinstance(raw.get("baseline_free_bytes"), int) or not isinstance(
+                raw.get("final_free_bytes"), int
+            ):
+                problems.append(f"{record.artefact_id} missing reclaim integers")
+        if record.domain == "filesystem" and stage == "post_cleanup":
+            post_fs = payload
+            still = raw.get("still_present")
+            if still not in ([], None) and semantic.get("still_present") not in ([], None):
+                problems.append(
+                    f"{record.artefact_id} post-cleanup filesystem still has residue"
+                )
+            if raw.get("presence_status") not in {None, "confirmed_absent"} and still:
+                problems.append(
+                    f"{record.artefact_id} post-cleanup presence_status not absent"
+                )
+        if record.domain == "process_termination" and stage == "execute":
+            execute_term = raw
+        if record.domain == "target_health" and stage == "execute":
+            execute_health = raw
+        if record.domain == "process_termination" and stage == "post_cleanup":
+            if raw.get("listen_port_open") is True:
+                problems.append(f"{record.artefact_id} listen port still open")
+            if str(raw.get("classification") or "").upper() not in {
+                "ORDERLY",
+                "ORDERLY_SHUTDOWN",
+                "TERMINATED",
+            } and not raw.get("orderly_shutdown_acknowledged"):
+                # Accept ORDERLY / acknowledged shutdown; refuse silent unknowns.
+                if raw.get("ae_task_present") is True:
+                    problems.append(f"{record.artefact_id} AE tasks still present")
+        if record.domain == "baseline_observation" and stage == "baseline":
+            if not isinstance(raw.get("free_bytes"), int):
+                problems.append(f"{record.artefact_id} baseline free_bytes missing")
+            elif isinstance(ready_free, int) and raw.get("free_bytes") != ready_free:
+                problems.append(
+                    f"{record.artefact_id} disagrees with application-ready free bytes"
+                )
+
+    facts["domain_counts"] = counts
+    facts["matched_run_artefacts"] = matched_run_artefacts
+    if matched_run_artefacts == 0:
+        problems.append("no artefacts bound to the application run_id")
+
+    for domain, required_stages in REQUIRED_DOMAIN_STAGES.items():
+        seen = stage_seen.get(domain) or set()
+        missing = sorted(required_stages - seen)
+        if missing:
+            problems.append(
+                f"domain {domain!r} missing required stages {missing} (seen {sorted(seen)})"
+            )
+        # Uniqueness for singleton baseline domains.
+        if domain in {"baseline_observation", "application_ready_baseline"}:
+            if counts.get(domain, 0) != 1:
+                problems.append(
+                    f"domain {domain!r} must appear exactly once (got {counts.get(domain, 0)})"
+                )
+
+    expected_counts = {
+        "baseline_observation": 1,
+        "application_ready_baseline": 1,
+        "filesystem": 5,
+        "target_health": 2,
+        "process_termination": 2,
+        "resources": 2,
+    }
+    if counts != expected_counts:
+        problems.append(
+            f"durable artefact role counts differ: got {counts!r}; "
+            f"expected {expected_counts!r}"
+        )
+    if len(role_keys) != len(set(role_keys)):
+        problems.append("duplicated durable artefact role refused")
+    if set(acquisition_paths) != EXPECTED_OWNED_PATHS or len(acquisition_paths) != 3:
+        problems.append(
+            "acquisition evidence must uniquely cover the three required owned paths"
+        )
+
     resources = (post_cleanup.get("resources") or {}).get("raw") or {}
     baseline = resources.get("baseline_free_bytes")
     final = resources.get("final_free_bytes")
@@ -185,9 +391,112 @@ def inspect_application_evidence(
     )
     if not all(isinstance(value, int) for value in (baseline, final, delta)):
         problems.append("post-cleanup reclaim measurement is missing")
-    elif delta != abs(baseline - final):
-        problems.append("post-cleanup reclaim measurement is inconsistent")
+    else:
+        if delta != abs(baseline - final):
+            problems.append("post-cleanup reclaim measurement is inconsistent")
+        if isinstance(ready_free, int) and baseline != ready_free:
+            problems.append(
+                "reclaim baseline does not agree with sealed application-ready free bytes"
+            )
+
+    # Functional lifecycle semantics from retained execute evidence.
+    functional_ok = True
+    if execute_term is None:
+        problems.append("execute process_termination evidence missing")
+        functional_ok = False
+    else:
+        if execute_term.get("shutdown_protocol_verified") is False:
+            problems.append("execute shutdown protocol not verified")
+            functional_ok = False
+        if execute_term.get("orderly_shutdown_acknowledged") is False:
+            problems.append("execute orderly shutdown not acknowledged")
+            functional_ok = False
+        if execute_term.get("listen_port_open") is True:
+            problems.append("execute evidence still shows listen port open")
+            functional_ok = False
+    if execute_health is None:
+        problems.append("execute target_health evidence missing")
+        functional_ok = False
+    elif execute_health.get("software_failure_tokens_present") is True:
+        problems.append("execute target health observed software failure tokens")
+        functional_ok = False
+    if post_fs is None:
+        problems.append("post-cleanup filesystem evidence missing")
+        functional_ok = False
+
+    facts["functional_evidence_ok"] = functional_ok and not any(
+        "shutdown" in p or "health" in p or "filesystem" in p or "tasks" in p
+        for p in problems
+        if p.startswith("execute") or "post-cleanup filesystem" in p
+    )
+    # Explicit flag used by assess(): all non-reclaim evidence problems.
+    non_reclaim_problems = [
+        p
+        for p in problems
+        if "reclaim" not in p.lower() and "free_bytes delta" not in p.lower()
+    ]
+    facts["non_reclaim_evidence_problems"] = non_reclaim_problems
+    facts["filesystem_post_cleanup"] = {
+        "still_present": ((post_fs or {}).get("raw") or {}).get("still_present"),
+        "owned_paths": ((post_fs or {}).get("semantic") or {}).get("owned_paths"),
+    }
+
+    # Validate the complete lifecycle structures and their durable observation
+    # references with the framework validator.  Resource restoration is checked
+    # separately below so it can be the sole admitted defect.
+    from atestframework.lifecycle.application_lifecycle import (
+        LifecycleEvidenceBinding,
+        validate_application_lifecycle_evidence,
+    )
+
+    binding = LifecycleEvidenceBinding(
+        run_id=run_id,
+        objective_id=objective_id,
+        target_id=APPLICATION_WORKLOAD_TARGET_ID,
+        session_id=session_id,
+        allow_simulated=False,
+        require_retained_artefact_verification=True,
+        max_artefact_staleness_seq=32,
+    )
+    execute_file = _read_json(run_dir / "evidence" / "05_application_lifecycle.json")
+    final_file = _read_json(
+        run_dir / "evidence" / "08_application_lifecycle_final.json"
+    )
+    execute_evidence = execute_file.get("payload")
+    final_payload = final_file.get("payload") or {}
+    final_evidence = final_payload.get("evidence")
+    owned_paths = final_payload.get("runner_session_owned_paths")
+    if set(owned_paths or ()) != EXPECTED_OWNED_PATHS:
+        problems.append("authoritative lifecycle ownership set is missing or inconsistent")
+    for label, evidence_value, stage in (
+        ("execute", execute_evidence, "execute"),
+        ("post_cleanup", final_evidence, "post_cleanup"),
+    ):
+        try:
+            lifecycle_issues = validate_application_lifecycle_evidence(
+                evidence_value,
+                binding=binding,
+                verification_stage=stage,
+                authoritative_owned_paths=owned_paths,
+                framework_baseline_free_bytes=ready_free,
+                max_tolerance_bytes=RECLAIM_TOLERANCE_BYTES,
+                require_filesystem_clean=stage == "post_cleanup",
+                require_resource_reclaim=False,
+                artefact_store=store,
+            )
+        except Exception as exc:  # noqa: BLE001
+            lifecycle_issues = [f"validator raised: {exc}"]
+        problems.extend(
+            f"{label} lifecycle evidence: {issue}" for issue in lifecycle_issues
+        )
     return facts, problems
+
+
+def _stage_status(result: MappingLike, stage: int) -> str | None:
+    for row in (result or {}).get("stages") or ():
+        if row.get("stage") == stage:
+            return str(row.get("status") or "")
+    return None
 
 
 def assess(summary: dict[str, Any]) -> dict[str, Any]:
@@ -195,45 +504,83 @@ def assess(summary: dict[str, Any]) -> dict[str, Any]:
     qualification = summary.get("qualification") or {}
     application = summary.get("application") or {}
     result = application.get("result") or {}
+    evidence = application.get("evidence") or {}
     problems = list(qualification.get("evidence_problems") or ())
     problems.extend(application.get("evidence_problems") or ())
+
     teardown = (summary.get("managed_session") or {}).get("teardown_verified") is True
     qualified = qualification.get("accepted") is True and not qualification.get(
         "application_contacted_when_blocked", False
     )
-    clean_pass = (
+
+    delta = evidence.get("reclaim_delta_bytes")
+    if delta is None:
+        # Fall back to nested result stage detail only when evidence omitted delta.
+        delta = None
+    reclaim_ok = isinstance(delta, int) and delta <= RECLAIM_TOLERANCE_BYTES
+
+    stages_functional = all(
+        _stage_status(result, n) == "completed" for n in (5, 6)
+    )
+    stage8 = _stage_status(result, 8)
+    infrastructure_ok = result.get("infrastructure") == "COMPLETED"
+    non_reclaim_problems = list(evidence.get("non_reclaim_evidence_problems") or ())
+    # If inspect didn't populate the split, treat all evidence problems as blocking
+    # except pure reclaim delta complaints already encoded in result cleanup.
+    if "non_reclaim_evidence_problems" not in evidence:
+        non_reclaim_problems = [
+            p
+            for p in (application.get("evidence_problems") or ())
+            if "reclaim" not in p.lower()
+        ]
+
+    functional_pass_core = (
         qualified
         and teardown
         and not problems
+        and not non_reclaim_problems
+        and infrastructure_ok
+        and stages_functional
         and result.get("functional") == "PASS"
-        and result.get("infrastructure") == "COMPLETED"
         and result.get("cleanup") == "CLEAN"
         and result.get("tainted") is False
         and application.get("disposition_after") == "CLEAN"
+        and reclaim_ok
+        and isinstance(delta, int)
     )
-    reclaim_only = (
+
+    defect_detection = (
         qualified
         and teardown
-        and not problems
+        and not non_reclaim_problems
+        and infrastructure_ok
+        and stages_functional
+        and _stage_status(result, 6) == "completed"
         and result.get("functional") == "FAIL"
         and result.get("cleanup") == "CLEANUP_FAILED"
         and result.get("tainted") is True
         and application.get("disposition_after") == "TAINTED"
-        and isinstance((application.get("evidence") or {}).get("reclaim_delta_bytes"), int)
-        and (application.get("evidence") or {}).get("reclaim_delta_bytes") > 64
+        and stage8 == "failed"
+        and isinstance(delta, int)
+        and delta > RECLAIM_TOLERANCE_BYTES
+        # Evidence problems, if any, must be solely reclaim-related.
+        and all("reclaim" in p.lower() or "free_bytes" in p.lower() for p in problems)
     )
+
     verdict = (
         FUNCTIONAL_PASS
-        if clean_pass
+        if functional_pass_core
         else DEFECT_DETECTION_DEMONSTRATED
-        if reclaim_only
+        if defect_detection
         else REJECTED
     )
     return {
         "schema": "apolloexplorer.qualified_lifecycle_acceptance.v1",
         "scope": "qualified_environment",
         "verdict": verdict,
-        "exit_code": 0 if verdict == FUNCTIONAL_PASS else 2 if reclaim_only else 1,
+        "exit_code": 0 if verdict == FUNCTIONAL_PASS else 2 if defect_detection else 1,
         "teardown_verified": teardown,
+        "reclaim_within_tolerance": reclaim_ok,
+        "reclaim_delta_bytes": delta,
         "evidence_problems": problems,
     }

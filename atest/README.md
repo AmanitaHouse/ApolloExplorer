@@ -27,7 +27,7 @@ python -m pip install "git+https://github.com/AmanitaHouse/ATestFramework.git@<P
 ```
 
 For the current qualified objective, `<PINNED_FRAMEWORK_COMMIT>` is
-`e05575f25bdce78c28340e94e3c2e1079c0192de`, also enforced by
+`42fdcdf52993885b1658d06f528a4951c5e5b0c7`, also enforced by
 `tools/run_ae_qualified_lifecycle.py`.
 
 ## Qualified lifecycle objective

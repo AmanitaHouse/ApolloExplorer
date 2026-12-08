@@ -1,0 +1,20 @@
+{
+  "schema": "atestframework.live_baseline_admission.v1",
+  "run_id": "235c6bf4-6662-4051-9fd9-16d0c09b36a2",
+  "target_id": "amigaos31-a4000-ae-1",
+  "session_id": "disposable-amigaos31-a4000-ae-1-58d2e14aa478",
+  "objective_id": "APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE",
+  "free_bytes": 9555040,
+  "markers": {
+    "live_baseline_artefact_id": "art-baseline_observation-bd6d270dd5c23823",
+    "live_baseline_content_digest": "4fd9304b56a85151a2d4aa59b1234c2626ed881800a161dace2680e6ca953610",
+    "live_baseline_observed_at_utc": "2026-12-08T01:17:28Z",
+    "live_baseline_observer": "sysinfo.total_free",
+    "live_baseline_provenance_source": "registered_disposable_current_run",
+    "live_baseline_provenance_tier": "observed",
+    "live_baseline_run_id": "235c6bf4-6662-4051-9fd9-16d0c09b36a2",
+    "live_baseline_session_id": "disposable-amigaos31-a4000-ae-1-58d2e14aa478",
+    "live_baseline_target_id": "amigaos31-a4000-ae-1",
+    "live_current_run_observation": true
+  }
+}

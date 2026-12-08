@@ -1,0 +1,28 @@
+{
+  "source_summary": "evidence\\adoption\\runs\\ae-qualified-lifecycle-ae-1-summary.json",
+  "application_evidence_problems": [],
+  "acceptance": {
+    "schema": "apolloexplorer.qualified_lifecycle_acceptance.v1",
+    "scope": "qualified_environment",
+    "verdict": "DEFECT_DETECTION_DEMONSTRATED",
+    "exit_code": 2,
+    "teardown_verified": true,
+    "evidence_problems": []
+  },
+  "reclaim_delta_bytes": 176,
+  "domain_counts": {
+    "baseline_observation": 1,
+    "application_ready_baseline": 1,
+    "filesystem": 5,
+    "target_health": 2,
+    "process_termination": 2,
+    "resources": 2
+  },
+  "qualification_run_id": "053ba244-fbf4-4d33-8442-f1af7444f3f2",
+  "application_run_id": "235c6bf4-6662-4051-9fd9-16d0c09b36a2",
+  "disposition_after": "TAINTED",
+  "teardown_verified": true,
+  "protected_records_unchanged": true,
+  "historical_289d6efd_delta": 209728,
+  "notes": "Reassessment of write-once live summary after fixing consumer evidence binding/domain minima; live run was not repeated."
+}

@@ -1,0 +1,886 @@
+{
+  "schema": "apolloexplorer.qualified_lifecycle_invocation.v1",
+  "objective_id": "APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE",
+  "framework_commit": "e05575f25bdce78c28340e94e3c2e1079c0192de",
+  "registered_target": "amigaos31-a4000-ae-1",
+  "cold_start_result_remains_independent": true,
+  "historical_run_289d6efd_reclassified": false,
+  "boot_shell_closed_before_cold_baseline": false,
+  "managed_session": {
+    "session_id": "disposable-amigaos31-a4000-ae-1-58d2e14aa478",
+    "status": "COMPLETED_TEARDOWN_VERIFIED",
+    "teardown": {
+      "session_id": "disposable-amigaos31-a4000-ae-1-58d2e14aa478",
+      "reason": "completed",
+      "verified": true,
+      "pid": 55444,
+      "graceful_method": "window_close",
+      "graceful_result": "wm_close_posted",
+      "forced": false,
+      "force_result": "",
+      "exit_code": 0,
+      "process_gone": true,
+      "descendants_gone": true,
+      "endpoint": {
+        "host": "127.0.0.1",
+        "port": 16815
+      },
+      "endpoint_released": true,
+      "endpoint_listeners_after": [],
+      "errors": [],
+      "record_persisted": true,
+      "record_errors": [],
+      "started_at": "2026-12-08T01:18:12.684700+00:00",
+      "finished_at": "2026-12-08T01:18:13.614098+00:00"
+    },
+    "endpoint_free": true,
+    "teardown_verified": true
+  },
+  "qualification": {
+    "exit_code": 0,
+    "stderr": "run_id=053ba244-fbf4-4d33-8442-f1af7444f3f2\nadapter=disposable_lifecycle\ntarget_id=apolloexplorer-environment-qualification\nmachine_id=amigaos31-a4000-ae-1\nevidence_dir=D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\runs\\053ba244-fbf4-4d33-8442-f1af7444f3f2",
+    "result": {
+      "run_id": "053ba244-fbf4-4d33-8442-f1af7444f3f2",
+      "test_id": "apolloexplorer.environment_qualification",
+      "target_id": "apolloexplorer-environment-qualification",
+      "functional": "PASS",
+      "infrastructure": "COMPLETED",
+      "cleanup": "CLEAN",
+      "evidence_completeness": "COMPLETE",
+      "stages": [
+        {
+          "stage": 1,
+          "name": "capability_and_prerequisite_checks",
+          "status": "completed",
+          "detail": ""
+        },
+        {
+          "stage": 2,
+          "name": "resource_and_safety_checks",
+          "status": "completed",
+          "detail": ""
+        },
+        {
+          "stage": 3,
+          "name": "capture_initial_state",
+          "status": "completed",
+          "detail": ""
+        },
+        {
+          "stage": 4,
+          "name": "prepare_test_environment",
+          "status": "completed",
+          "detail": ""
+        },
+        {
+          "stage": 5,
+          "name": "execute_test",
+          "status": "completed",
+          "detail": ""
+        },
+        {
+          "stage": 6,
+          "name": "evaluate_assertions",
+          "status": "completed",
+          "detail": "assertions satisfied"
+        },
+        {
+          "stage": 7,
+          "name": "retrieve_evidence",
+          "status": "completed",
+          "detail": ""
+        },
+        {
+          "stage": 8,
+          "name": "cleanup_and_verify",
+          "status": "completed",
+          "detail": ""
+        },
+        {
+          "stage": 9,
+          "name": "record_result",
+          "status": "completed",
+          "detail": ""
+        }
+      ],
+      "messages": [],
+      "tainted": false,
+      "taint_reason": "",
+      "disposition_persist_failed": false
+    },
+    "profile": {
+      "cold_start_comparison": {
+        "cold": {
+          "chip_free": 2027528,
+          "fast_free": 7528872,
+          "total_free": 9556400
+        },
+        "delta": {
+          "chip_free": -1040,
+          "fast_free": -320,
+          "total_free": -1360
+        },
+        "final": {
+          "chip_free": 2026488,
+          "chip_largest": 2026288,
+          "fast_free": 7528552,
+          "fast_largest": 7495632,
+          "total_free": 9555040
+        },
+        "independent": true,
+        "profile_initialisation_signature_subtracted": false,
+        "verdict": "REJECT"
+      },
+      "framework_resources": {
+        "cycles": [
+          {
+            "cycle": 1,
+            "retained_counts": {
+              "framework_cli_slots": 0,
+              "framework_directories": 0,
+              "framework_files": 0,
+              "framework_ports": 0,
+              "framework_tasks": 0,
+              "framework_windows": 0
+            }
+          },
+          {
+            "cycle": 2,
+            "retained_counts": {
+              "framework_cli_slots": 0,
+              "framework_directories": 0,
+              "framework_files": 0,
+              "framework_ports": 0,
+              "framework_tasks": 0,
+              "framework_windows": 0
+            }
+          },
+          {
+            "cycle": 3,
+            "retained_counts": {
+              "framework_cli_slots": 0,
+              "framework_directories": 0,
+              "framework_files": 0,
+              "framework_ports": 0,
+              "framework_tasks": 0,
+              "framework_windows": 0
+            }
+          },
+          {
+            "cycle": 4,
+            "retained_counts": {
+              "framework_cli_slots": 0,
+              "framework_directories": 0,
+              "framework_files": 0,
+              "framework_ports": 0,
+              "framework_tasks": 0,
+              "framework_windows": 0
+            }
+          },
+          {
+            "cycle": 5,
+            "retained_counts": {
+              "framework_cli_slots": 0,
+              "framework_directories": 0,
+              "framework_files": 0,
+              "framework_ports": 0,
+              "framework_tasks": 0,
+              "framework_windows": 0
+            }
+          },
+          {
+            "cycle": 6,
+            "retained_counts": {
+              "framework_cli_slots": 0,
+              "framework_directories": 0,
+              "framework_files": 0,
+              "framework_ports": 0,
+              "framework_tasks": 0,
+              "framework_windows": 0
+            }
+          }
+        ],
+        "failures": [],
+        "independent_of_memory": true,
+        "required_observations": [
+          "framework_files",
+          "framework_directories",
+          "framework_tasks",
+          "framework_ports",
+          "framework_cli_slots",
+          "framework_windows"
+        ],
+        "verdict": "ACCEPT"
+      },
+      "initialisation": {
+        "after_initialisation": {
+          "chip_free": 2026488,
+          "fast_free": 7528576,
+          "total_free": 9555064
+        },
+        "branch": "reference_signature",
+        "classification": "Owner unidentified; stability demonstrated where supported; legitimacy not established.",
+        "cold": {
+          "chip_free": 2027528,
+          "fast_free": 7528872,
+          "total_free": 9556400
+        },
+        "profile_id": "amigaos31-a4000-disposable-workbench-newshell-avail",
+        "reference_signature": {
+          "chip_free": 1040,
+          "fast_free": 320,
+          "total_free": 1360
+        },
+        "reference_signature_is_reclaim_allowance": false,
+        "retained": {
+          "chip_free": 1040,
+          "fast_free": 296,
+          "total_free": 1336
+        },
+        "signature_reproducible": true,
+        "tolerance_bytes": 64,
+        "verdict": "ACCEPT",
+        "zero_retention": false
+      },
+      "post_qualification_cleanup": {
+        "actual_delta": {
+          "chip_free": 0,
+          "fast_free": 0,
+          "total_free": 0
+        },
+        "comparison": "last_cycle_to_final",
+        "cycle_end": {
+          "chip_free": 2026488,
+          "chip_largest": 2026288,
+          "fast_free": 7528552,
+          "fast_largest": 7495632,
+          "total_free": 9555040
+        },
+        "expected_workspace_release": {
+          "chip_free": 0,
+          "fast_free": 0,
+          "total_free": 0
+        },
+        "failures": [],
+        "final": {
+          "chip_free": 2026488,
+          "chip_largest": 2026288,
+          "fast_free": 7528552,
+          "fast_largest": 7495632,
+          "total_free": 9555040
+        },
+        "prepare_checkpoint": {
+          "chip_free": 2027528,
+          "chip_largest": 2027040,
+          "fast_free": 7528872,
+          "fast_largest": 7495632,
+          "total_free": 9556400
+        },
+        "prepare_footprint": {
+          "chip_free": 0,
+          "fast_free": 0,
+          "total_free": 0
+        },
+        "residual_delta": {
+          "chip_free": 0,
+          "fast_free": 0,
+          "total_free": 0
+        },
+        "verdict": "ACCEPT",
+        "workspace_created": false
+      },
+      "profile_id": "amigaos31-a4000-disposable-workbench-newshell-avail",
+      "qualification": {
+        "classification": "Owner unidentified; stability demonstrated where supported; legitimacy not established.",
+        "cycles_supplied": 5,
+        "minimum_cycles": 5,
+        "reason": "",
+        "stability": {
+          "cycles": [
+            {
+              "cumulative": {
+                "chip_free": 0,
+                "fast_free": 0,
+                "total_free": 0
+              },
+              "cycle": 1,
+              "per_cycle": {
+                "chip_free": 0,
+                "fast_free": 0,
+                "total_free": 0
+              }
+            },
+            {
+              "cumulative": {
+                "chip_free": 0,
+                "fast_free": -24,
+                "total_free": -24
+              },
+              "cycle": 2,
+              "per_cycle": {
+                "chip_free": 0,
+                "fast_free": -24,
+                "total_free": -24
+              }
+            },
+            {
+              "cumulative": {
+                "chip_free": 0,
+                "fast_free": 0,
+                "total_free": 0
+              },
+              "cycle": 3,
+              "per_cycle": {
+                "chip_free": 0,
+                "fast_free": 24,
+                "total_free": 24
+              }
+            },
+            {
+              "cumulative": {
+                "chip_free": 0,
+                "fast_free": -24,
+                "total_free": -24
+              },
+              "cycle": 4,
+              "per_cycle": {
+                "chip_free": 0,
+                "fast_free": -24,
+                "total_free": -24
+              }
+            },
+            {
+              "cumulative": {
+                "chip_free": 0,
+                "fast_free": -24,
+                "total_free": -24
+              },
+              "cycle": 5,
+              "per_cycle": {
+                "chip_free": 0,
+                "fast_free": 0,
+                "total_free": 0
+              }
+            }
+          ],
+          "cycles_supplied": 5,
+          "failures": [],
+          "minimum_cycles": 5,
+          "statement": "Stability shows repeatability only; it does not show legitimacy.",
+          "tolerance_bytes": 64,
+          "verdict": "STABLE"
+        },
+        "verdict": "ACCEPT"
+      },
+      "schema": "atestframework.qualified_profile_assessment.v1",
+      "verdict": "ACCEPT"
+    },
+    "evidence_problems": [],
+    "disposition_after": "CLEAN",
+    "disposition_reason": "clean",
+    "accepted": true,
+    "application_contacted_when_blocked": false
+  },
+  "application": {
+    "exit_code": 1,
+    "stderr": "run_id=235c6bf4-6662-4051-9fd9-16d0c09b36a2\nadapter=ae_application_lifecycle\ntarget_id=apolloexplorer-qualified-application\nmachine_id=amigaos31-a4000-ae-1\nevidence_dir=D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\runs\\235c6bf4-6662-4051-9fd9-16d0c09b36a2",
+    "result": {
+      "run_id": "235c6bf4-6662-4051-9fd9-16d0c09b36a2",
+      "test_id": "apolloexplorer.qualified.application_lifecycle",
+      "target_id": "apolloexplorer-qualified-application",
+      "functional": "FAIL",
+      "infrastructure": "COMPLETED",
+      "cleanup": "CLEANUP_FAILED",
+      "evidence_completeness": "COMPLETE",
+      "stages": [
+        {
+          "stage": 1,
+          "name": "capability_and_prerequisite_checks",
+          "status": "completed",
+          "detail": ""
+        },
+        {
+          "stage": 2,
+          "name": "resource_and_safety_checks",
+          "status": "completed",
+          "detail": ""
+        },
+        {
+          "stage": 3,
+          "name": "capture_initial_state",
+          "status": "completed",
+          "detail": ""
+        },
+        {
+          "stage": 4,
+          "name": "prepare_test_environment",
+          "status": "completed",
+          "detail": ""
+        },
+        {
+          "stage": 5,
+          "name": "execute_test",
+          "status": "completed",
+          "detail": ""
+        },
+        {
+          "stage": 6,
+          "name": "evaluate_assertions",
+          "status": "completed",
+          "detail": "assertions satisfied"
+        },
+        {
+          "stage": 7,
+          "name": "retrieve_evidence",
+          "status": "completed",
+          "detail": ""
+        },
+        {
+          "stage": 8,
+          "name": "cleanup_and_verify",
+          "status": "failed",
+          "detail": "free_bytes delta 176 exceeds tolerance 64 (final=9554864 baseline=9555040)"
+        },
+        {
+          "stage": 9,
+          "name": "record_result",
+          "status": "completed",
+          "detail": ""
+        }
+      ],
+      "messages": [
+        "post-cleanup lifecycle verification failed: free memory not restored to baseline (baseline=9555040, final=9554864)"
+      ],
+      "tainted": true,
+      "taint_reason": "application lifecycle evidence failed: free memory not restored to baseline (baseline=9555040, final=9554864)",
+      "disposition_persist_failed": false
+    },
+    "evidence": {
+      "run_id": "235c6bf4-6662-4051-9fd9-16d0c09b36a2",
+      "result": {
+        "run_id": "235c6bf4-6662-4051-9fd9-16d0c09b36a2",
+        "test_id": "apolloexplorer.qualified.application_lifecycle",
+        "target_id": "apolloexplorer-qualified-application",
+        "functional": "FAIL",
+        "infrastructure": "COMPLETED",
+        "cleanup": "CLEANUP_FAILED",
+        "evidence_completeness": "COMPLETE",
+        "stages": [
+          {
+            "stage": 1,
+            "name": "capability_and_prerequisite_checks",
+            "status": "completed",
+            "detail": ""
+          },
+          {
+            "stage": 2,
+            "name": "resource_and_safety_checks",
+            "status": "completed",
+            "detail": ""
+          },
+          {
+            "stage": 3,
+            "name": "capture_initial_state",
+            "status": "completed",
+            "detail": ""
+          },
+          {
+            "stage": 4,
+            "name": "prepare_test_environment",
+            "status": "completed",
+            "detail": ""
+          },
+          {
+            "stage": 5,
+            "name": "execute_test",
+            "status": "completed",
+            "detail": ""
+          },
+          {
+            "stage": 6,
+            "name": "evaluate_assertions",
+            "status": "completed",
+            "detail": "assertions satisfied"
+          },
+          {
+            "stage": 7,
+            "name": "retrieve_evidence",
+            "status": "completed",
+            "detail": ""
+          },
+          {
+            "stage": 8,
+            "name": "cleanup_and_verify",
+            "status": "failed",
+            "detail": "free_bytes delta 176 exceeds tolerance 64 (final=9554864 baseline=9555040)"
+          },
+          {
+            "stage": 9,
+            "name": "record_result",
+            "status": "completed",
+            "detail": ""
+          }
+        ],
+        "messages": [
+          "post-cleanup lifecycle verification failed: free memory not restored to baseline (baseline=9555040, final=9554864)"
+        ],
+        "tainted": true,
+        "taint_reason": "application lifecycle evidence failed: free memory not restored to baseline (baseline=9555040, final=9554864)",
+        "disposition_persist_failed": false
+      },
+      "application_ready_admission": {
+        "schema": "atestframework.application_ready_baseline_admission.v1",
+        "application_run_id": "235c6bf4-6662-4051-9fd9-16d0c09b36a2",
+        "record": {
+          "schema": "atestframework.application_ready_baseline.v1",
+          "profile_id": "amigaos31-a4000-disposable-workbench-newshell-avail",
+          "reading": {
+            "total_free": 9555040,
+            "chip_free": 2026488,
+            "fast_free": 7528552
+          },
+          "cold_baseline": {
+            "total_free": 9556400,
+            "chip_free": 2027528,
+            "fast_free": 7528872
+          },
+          "observation_source": "fresh_live_reading",
+          "observed_at": "2026-12-08T01:17:28Z",
+          "qualification_evidence_id": "053ba244-fbf4-4d33-8442-f1af7444f3f2:qualification",
+          "qualification_evidence_digest": "6429cdb812c5f83edd5e01fbf4bae3acc90af9168eac3fbe7a0abcbba1cf6d34",
+          "established_once": true,
+          "invalidated": false,
+          "run_id": "053ba244-fbf4-4d33-8442-f1af7444f3f2",
+          "objective_id": "APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE",
+          "target_id": "amigaos31-a4000-ae-1",
+          "operating_system": "AmigaOS 3.1",
+          "route_id": "workbench-execute-command-newshell-avail-endshell",
+          "boot_id": "disposable-amigaos31-a4000-ae-1-58d2e14aa478",
+          "session_id": "disposable-amigaos31-a4000-ae-1-58d2e14aa478",
+          "content_digest": "7f944a59b7f39331e34d4ae10568f8b79efbd8ff52a42e6c7288e4cba663ba0d"
+        },
+        "artefact": {
+          "artefact_id": "art-application_ready_baseline-369192a254fa310a",
+          "content_digest": "9d34abc16ee26ada02373fa29d5777854ec314ccd9e641153b12a9d352dcbdd7"
+        },
+        "live_baseline_admission": {
+          "schema": "atestframework.live_baseline_admission.v1",
+          "run_id": "235c6bf4-6662-4051-9fd9-16d0c09b36a2",
+          "target_id": "amigaos31-a4000-ae-1",
+          "session_id": "disposable-amigaos31-a4000-ae-1-58d2e14aa478",
+          "objective_id": "APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE",
+          "free_bytes": 9555040,
+          "markers": {
+            "live_baseline_artefact_id": "art-baseline_observation-bd6d270dd5c23823",
+            "live_baseline_content_digest": "4fd9304b56a85151a2d4aa59b1234c2626ed881800a161dace2680e6ca953610",
+            "live_baseline_observed_at_utc": "2026-12-08T01:17:28Z",
+            "live_baseline_observer": "sysinfo.total_free",
+            "live_baseline_provenance_source": "registered_disposable_current_run",
+            "live_baseline_provenance_tier": "observed",
+            "live_baseline_run_id": "235c6bf4-6662-4051-9fd9-16d0c09b36a2",
+            "live_baseline_session_id": "disposable-amigaos31-a4000-ae-1-58d2e14aa478",
+            "live_baseline_target_id": "amigaos31-a4000-ae-1",
+            "live_current_run_observation": true
+          }
+        },
+        "qualified_environment_admission": {
+          "schema": "atestframework.qualified_environment_admission.v1",
+          "profile_id": "amigaos31-a4000-disposable-workbench-newshell-avail",
+          "qualification_evidence": {
+            "schema": "atestframework.qualification_evidence.v1",
+            "evidence_id": "053ba244-fbf4-4d33-8442-f1af7444f3f2:qualification",
+            "profile_id": "amigaos31-a4000-disposable-workbench-newshell-avail",
+            "initialisation": {
+              "after_initialisation": {
+                "chip_free": 2026488,
+                "fast_free": 7528576,
+                "total_free": 9555064
+              },
+              "branch": "reference_signature",
+              "classification": "Owner unidentified; stability demonstrated where supported; legitimacy not established.",
+              "cold": {
+                "chip_free": 2027528,
+                "fast_free": 7528872,
+                "total_free": 9556400
+              },
+              "profile_id": "amigaos31-a4000-disposable-workbench-newshell-avail",
+              "reference_signature": {
+                "chip_free": 1040,
+                "fast_free": 320,
+                "total_free": 1360
+              },
+              "reference_signature_is_reclaim_allowance": false,
+              "retained": {
+                "chip_free": 1040,
+                "fast_free": 296,
+                "total_free": 1336
+              },
+              "signature_reproducible": true,
+              "tolerance_bytes": 64,
+              "verdict": "ACCEPT",
+              "zero_retention": false
+            },
+            "qualification": {
+              "classification": "Owner unidentified; stability demonstrated where supported; legitimacy not established.",
+              "cycles_supplied": 5,
+              "minimum_cycles": 5,
+              "reason": "",
+              "stability": {
+                "cycles": [
+                  {
+                    "cumulative": {
+                      "chip_free": 0,
+                      "fast_free": 0,
+                      "total_free": 0
+                    },
+                    "cycle": 1,
+                    "per_cycle": {
+                      "chip_free": 0,
+                      "fast_free": 0,
+                      "total_free": 0
+                    }
+                  },
+                  {
+                    "cumulative": {
+                      "chip_free": 0,
+                      "fast_free": -24,
+                      "total_free": -24
+                    },
+                    "cycle": 2,
+                    "per_cycle": {
+                      "chip_free": 0,
+                      "fast_free": -24,
+                      "total_free": -24
+                    }
+                  },
+                  {
+                    "cumulative": {
+                      "chip_free": 0,
+                      "fast_free": 0,
+                      "total_free": 0
+                    },
+                    "cycle": 3,
+                    "per_cycle": {
+                      "chip_free": 0,
+                      "fast_free": 24,
+                      "total_free": 24
+                    }
+                  },
+                  {
+                    "cumulative": {
+                      "chip_free": 0,
+                      "fast_free": -24,
+                      "total_free": -24
+                    },
+                    "cycle": 4,
+                    "per_cycle": {
+                      "chip_free": 0,
+                      "fast_free": -24,
+                      "total_free": -24
+                    }
+                  },
+                  {
+                    "cumulative": {
+                      "chip_free": 0,
+                      "fast_free": -24,
+                      "total_free": -24
+                    },
+                    "cycle": 5,
+                    "per_cycle": {
+                      "chip_free": 0,
+                      "fast_free": 0,
+                      "total_free": 0
+                    }
+                  }
+                ],
+                "cycles_supplied": 5,
+                "failures": [],
+                "minimum_cycles": 5,
+                "statement": "Stability shows repeatability only; it does not show legitimacy.",
+                "tolerance_bytes": 64,
+                "verdict": "STABLE"
+              },
+              "verdict": "ACCEPT"
+            },
+            "framework_resources": {
+              "cycles": [
+                {
+                  "cycle": 1,
+                  "retained_counts": {
+                    "framework_cli_slots": 0,
+                    "framework_directories": 0,
+                    "framework_files": 0,
+                    "framework_ports": 0,
+                    "framework_tasks": 0,
+                    "framework_windows": 0
+                  }
+                },
+                {
+                  "cycle": 2,
+                  "retained_counts": {
+                    "framework_cli_slots": 0,
+                    "framework_directories": 0,
+                    "framework_files": 0,
+                    "framework_ports": 0,
+                    "framework_tasks": 0,
+                    "framework_windows": 0
+                  }
+                },
+                {
+                  "cycle": 3,
+                  "retained_counts": {
+                    "framework_cli_slots": 0,
+                    "framework_directories": 0,
+                    "framework_files": 0,
+                    "framework_ports": 0,
+                    "framework_tasks": 0,
+                    "framework_windows": 0
+                  }
+                },
+                {
+                  "cycle": 4,
+                  "retained_counts": {
+                    "framework_cli_slots": 0,
+                    "framework_directories": 0,
+                    "framework_files": 0,
+                    "framework_ports": 0,
+                    "framework_tasks": 0,
+                    "framework_windows": 0
+                  }
+                },
+                {
+                  "cycle": 5,
+                  "retained_counts": {
+                    "framework_cli_slots": 0,
+                    "framework_directories": 0,
+                    "framework_files": 0,
+                    "framework_ports": 0,
+                    "framework_tasks": 0,
+                    "framework_windows": 0
+                  }
+                },
+                {
+                  "cycle": 6,
+                  "retained_counts": {
+                    "framework_cli_slots": 0,
+                    "framework_directories": 0,
+                    "framework_files": 0,
+                    "framework_ports": 0,
+                    "framework_tasks": 0,
+                    "framework_windows": 0
+                  }
+                }
+              ],
+              "failures": [],
+              "independent_of_memory": true,
+              "required_observations": [
+                "framework_files",
+                "framework_directories",
+                "framework_tasks",
+                "framework_ports",
+                "framework_cli_slots",
+                "framework_windows"
+              ],
+              "verdict": "ACCEPT"
+            },
+            "invalidated": false,
+            "run_id": "053ba244-fbf4-4d33-8442-f1af7444f3f2",
+            "objective_id": "APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE",
+            "target_id": "amigaos31-a4000-ae-1",
+            "operating_system": "AmigaOS 3.1",
+            "route_id": "workbench-execute-command-newshell-avail-endshell",
+            "boot_id": "disposable-amigaos31-a4000-ae-1-58d2e14aa478",
+            "session_id": "disposable-amigaos31-a4000-ae-1-58d2e14aa478",
+            "content_digest": "6429cdb812c5f83edd5e01fbf4bae3acc90af9168eac3fbe7a0abcbba1cf6d34"
+          },
+          "cold_baseline": {
+            "total_free": 9556400,
+            "chip_free": 2027528,
+            "fast_free": 7528872
+          },
+          "cold_baseline_provenance": {
+            "schema": "atestframework.live_baseline_admission.v1",
+            "run_id": "053ba244-fbf4-4d33-8442-f1af7444f3f2",
+            "target_id": "amigaos31-a4000-ae-1",
+            "session_id": "disposable-amigaos31-a4000-ae-1-58d2e14aa478",
+            "objective_id": "APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE",
+            "free_bytes": 9556400,
+            "markers": {
+              "live_baseline_artefact_id": "art-baseline_observation-0b0b60f75f507500",
+              "live_baseline_content_digest": "a21e7adad3fd058ea7969d890336bff08e7e89b3656b33e5ce9113675b7920c6",
+              "live_baseline_observed_at_utc": "2026-12-08T01:13:54Z",
+              "live_baseline_observer": "sysinfo.total_free",
+              "live_baseline_provenance_source": "registered_disposable_current_run",
+              "live_baseline_provenance_tier": "observed",
+              "live_baseline_run_id": "053ba244-fbf4-4d33-8442-f1af7444f3f2",
+              "live_baseline_session_id": "disposable-amigaos31-a4000-ae-1-58d2e14aa478",
+              "live_baseline_target_id": "amigaos31-a4000-ae-1",
+              "live_current_run_observation": true
+            }
+          },
+          "content_digest": "6fdc72de6401b7fdec83a336eabb9ee711a0d3ed0ab121d6a4ee2910229fa1ad"
+        }
+      },
+      "domain_counts": {
+        "baseline_observation": 1,
+        "application_ready_baseline": 1,
+        "filesystem": 5,
+        "target_health": 2,
+        "process_termination": 2,
+        "resources": 2
+      },
+      "reclaim_baseline_free_bytes": 9555040,
+      "reclaim_final_free_bytes": 9554864,
+      "reclaim_delta_bytes": 176
+    },
+    "evidence_problems": [
+      "art-filesystem-029b190658901e34 target_id binding mismatch",
+      "art-filesystem-b5685959d18838db target_id binding mismatch",
+      "art-filesystem-cb5ed829fc4803f1 target_id binding mismatch",
+      "art-target_health-95995f57b90fe212 target_id binding mismatch",
+      "art-process_termination-0ba07c35a0591ead target_id binding mismatch",
+      "art-filesystem-570dc564e8bd4a04 target_id binding mismatch",
+      "art-resources-52d8566392d4558a target_id binding mismatch",
+      "art-target_health-54d6a96d31b17537 target_id binding mismatch",
+      "art-process_termination-8fd2b300943c87fc target_id binding mismatch",
+      "art-filesystem-5fa166b3f648fa56 target_id binding mismatch",
+      "art-resources-5d63d6ab37919855 target_id binding mismatch",
+      "qualified durable domain counts differ: {'baseline_observation': 1, 'application_ready_baseline': 1, 'filesystem': 5, 'target_health': 2, 'process_termination': 2, 'resources': 2}"
+    ],
+    "disposition_after": "TAINTED",
+    "disposition_reason": "target amigaos31-a4000-ae-1 blocked by authoritative disposition TAINTED: application lifecycle evidence failed: free memory not restored to baseline (baseline=9555040, final=9554864)"
+  },
+  "protected_records_before": {
+    "amigaos31-a4000-qualified-3": "a6cbac35099a25e839624672a2f2200b6f0150eeaaaf9a9434960f4f67634901",
+    "amigaos31-a4000-qualified-1": "0d46d5268e8f19c5b87407cca66e349fa0aea9a10654d2ac4d28fdce3ed15eb2",
+    "amigaos31-a4000-qualified-2": "3493590cb3810af6c3f5060bbb9ecde316c613bd6204966e024317fddb038835"
+  },
+  "protected_records_after": {
+    "amigaos31-a4000-qualified-3": "a6cbac35099a25e839624672a2f2200b6f0150eeaaaf9a9434960f4f67634901",
+    "amigaos31-a4000-qualified-1": "0d46d5268e8f19c5b87407cca66e349fa0aea9a10654d2ac4d28fdce3ed15eb2",
+    "amigaos31-a4000-qualified-2": "3493590cb3810af6c3f5060bbb9ecde316c613bd6204966e024317fddb038835"
+  },
+  "invocation_dir": "26bff4cb052546eca04cf225c11b230b",
+  "protected_records_unchanged": true,
+  "acceptance": {
+    "schema": "apolloexplorer.qualified_lifecycle_acceptance.v1",
+    "scope": "qualified_environment",
+    "verdict": "REJECTED",
+    "exit_code": 1,
+    "teardown_verified": true,
+    "evidence_problems": [
+      "art-filesystem-029b190658901e34 target_id binding mismatch",
+      "art-filesystem-b5685959d18838db target_id binding mismatch",
+      "art-filesystem-cb5ed829fc4803f1 target_id binding mismatch",
+      "art-target_health-95995f57b90fe212 target_id binding mismatch",
+      "art-process_termination-0ba07c35a0591ead target_id binding mismatch",
+      "art-filesystem-570dc564e8bd4a04 target_id binding mismatch",
+      "art-resources-52d8566392d4558a target_id binding mismatch",
+      "art-target_health-54d6a96d31b17537 target_id binding mismatch",
+      "art-process_termination-8fd2b300943c87fc target_id binding mismatch",
+      "art-filesystem-5fa166b3f648fa56 target_id binding mismatch",
+      "art-resources-5d63d6ab37919855 target_id binding mismatch",
+      "qualified durable domain counts differ: {'baseline_observation': 1, 'application_ready_baseline': 1, 'filesystem': 5, 'target_health': 2, 'process_termination': 2, 'resources': 2}"
+    ]
+  }
+}

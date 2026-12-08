@@ -2,25 +2,37 @@
 
 Objective: `APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE`
 
-- Framework revision: `e05575f25bdce78c28340e94e3c2e1079c0192de` (PR #51 allowlist on PR #49 tree)
-- Product source revision: `d6b85835022412310aa33d293f4f7ea6f3f0e0c8`
-- Server binary SHA-256: `a0a164b7571c8f3c8c2c22e845d1674afe79b7e82c2f63f02131a1667412fb4f` (size 37192)
-- Launcher SHA-256: `ac5956afad504efc1161c83a1c52342f4d76bb92ee301c9feffa5af48a733088`
-- Target: `amigaos31-a4000-ae-1` at `127.0.0.1:16815` (fresh; `qualified-3` preserved)
-- Session: `disposable-amigaos31-a4000-ae-1-58d2e14aa478` (`COMPLETED_TEARDOWN_VERIFIED`)
-- Qualification run: `053ba244-fbf4-4d33-8442-f1af7444f3f2` — PASS / CLEAN / profile ACCEPT
-- Application run: `235c6bf4-6662-4051-9fd9-16d0c09b36a2` — stages 1–7 complete (assertions satisfied); Stage 8 reclaim **FAIL**
-- Application-ready baseline free: `9,555,040`; final free: `9,554,864`; reclaim delta **176** (tolerance 64)
-- Disposition: **TAINTED** (not cleared; not reclassified)
-- Acceptance verdict: **`DEFECT_DETECTION_DEMONSTRATED`** (qualified environment; not FUNCTIONAL_PASS)
-- Historical run `289d6efd` (Δ **209,728**) retained unreclassified; different binary / environment / measurement boundary
-- Protected records (`qualified-1/2/3`) unchanged; 0 WinUAE left running
-- Live run was not repeated under this objective
+Status: **offline corrections in progress for merge review** — live budget
+exhausted; PR #3 merge held pending independent re-review.
 
-## Source inspection at `d6b8583` (not runtime attribution)
+## Executed live result (unchanged)
 
-- D1 (DirectoryList file-scope buffer): appears fixed in source
-- D2 (SendFile interior FreeVec): appears fixed in source
-- D3 (`FreeArgs` unreachable after early returns): still present
+- Framework at execution: `e05575f25bdce78c28340e94e3c2e1079c0192de`
+- Current consumer pin (post ATF PR #50/#51 merge): `42fdcdf52993885b1658d06f528a4951c5e5b0c7`
+- Product source: `d6b85835022412310aa33d293f4f7ea6f3f0e0c8`
+- Qualified server build: SHA-256 `a0a164b7571c8f3c8c2c22e845d1674afe79b7e82c2f63f02131a1667412fb4f` under `atest/artifacts/builds/d6b8583-a0a164b7571c/`
+- Historical tracked `atest/artifacts/ApolloExplorerSrv`: restored SHA-256 `12b837d0…` (run `289d6efd` identity)
+- Target: `amigaos31-a4000-ae-1` :16815 — **TAINTED** (preserved)
+- Session: `disposable-amigaos31-a4000-ae-1-58d2e14aa478` teardown verified
+- Qual run `053ba244` ACCEPT; app run `235c6bf4` assertions OK; Stage 8 reclaim **FAIL Δ176**
+- Verdict: **DEFECT_DETECTION_DEMONSTRATED** (not FUNCTIONAL_PASS)
+- Historical `289d6efd` Δ 209728 unreclassified; `qualified-3` preserved
 
-Do not attribute the measured 176-byte deficit to D3 without further evidence.
+## Subsequent offline corrections (this update)
+
+- Strengthened `qualified_acceptance.py` (measured reclaim required for FUNCTIONAL_PASS; DEFECT_DETECTION requires non-reclaim requirements passed; foreign artefacts refused; trusted machine vs workload binding).
+- Consumer workspace ownership/cleanup aligned with framework fail-closed parent ownership; investigation note recorded — parent contribution to 176 bytes **not** quantified.
+- Historical binary restored; new build relocated.
+- Review evidence package under `docs/evidence/ae-qualified-lifecycle-acceptance/`.
+- Product-correction proposal (+ upstream PR gate after validation) under `docs/proposals/`.
+
+## CI availability
+
+ApolloExplorer PR #3 currently reports **no GitHub Actions checks** on the
+feature branch. Offline pytest is the consumer compatibility gate until CI is
+configured.
+
+## Safety
+
+No new emulator launch, provisioning, recovery or hold clearance under the
+current instruction. Confirm WinUAE not left running after local work.
