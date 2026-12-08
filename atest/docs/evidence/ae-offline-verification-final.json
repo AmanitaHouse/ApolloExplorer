@@ -1,6 +1,7 @@
 {
-  "recorded_at": "2026-12-08T02:16:27Z",
-  "checkout_revision": "b52b05cc36b3812401df3fcf762916b9e94110af",
+  "recorded_at": "2026-12-08T02:17:06Z",
+  "checkout_revision": "0c0bc27b7307ebfd02fb880d8d2e70f6ada836df",
+  "tracked_tree_dirty": false,
   "interpreter": "D:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Scripts\\python.exe",
   "python_version": "3.13.14",
   "atestframework_module": "D:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Lib\\site-packages\\atestframework\\__init__.py",
@@ -18,16 +19,10 @@
   ],
   "result": [
     ".................................                                        [100%]",
-    "33 passed in 5.22s"
+    "33 passed in 5.20s"
   ],
   "exit_code": 0,
   "stricter_retained_reassessment_verdict": "REJECTED",
   "stricter_retained_reassessment_problem_count": 3,
-  "stricter_retained_reassessment_delta_bytes": 176,
-  "git_status_porcelain": [
-    "M atest/docs/evidence/ae-qualified-lifecycle-acceptance/MANIFEST.json",
-    "?? Amiga/ApolloExplorerSrv",
-    "?? artifacts/",
-    "?? atest/evidence/review/COMMIT_MSG.txt"
-  ]
+  "stricter_retained_reassessment_delta_bytes": 176
 }
