@@ -1,0 +1,22 @@
+{
+  "name": "baseline",
+  "stage": 3,
+  "payload": {
+    "free_bytes": 9555040,
+    "paths": [],
+    "owned_paths": [],
+    "environment": "workbench",
+    "fictional": false,
+    "live_baseline_artefact_id": "art-baseline_observation-f4489a823204c661",
+    "live_baseline_content_digest": "2af1eed25adbef0d1ed0cbb7de2f49284dfec32fd8eb3c81838929361fcb9103",
+    "live_baseline_observed_at_utc": "2026-12-08T03:02:22Z",
+    "live_baseline_observer": "sysinfo.total_free",
+    "live_baseline_provenance_source": "registered_disposable_current_run",
+    "live_baseline_provenance_tier": "observed",
+    "live_baseline_run_id": "2bc72b2c-c00a-4c94-ac7e-d6318ce58ed8",
+    "live_baseline_session_id": "disposable-amigaos31-a4000-rrc-a-0117f0b279d4",
+    "live_baseline_target_id": "amigaos31-a4000-rrc-a",
+    "live_current_run_observation": true
+  },
+  "note": ""
+}

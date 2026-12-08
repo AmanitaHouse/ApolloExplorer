@@ -1,0 +1,26 @@
+{
+  "schema": "apolloexplorer.ae_rrc_protected_state_comparison.v1",
+  "generated_at": "2026-12-08T03:51:27Z",
+  "contemporaneous_snapshot": {
+    "path": ".atestframework/ae-rrc-preservation-before.json",
+    "present": true,
+    "recorded_at": "2026-12-08T02:46:26Z",
+    "authority_matches_snapshot": true,
+    "authority_sha256_now": "d4fa3f88a2c62d2eff4c67940595014360d172f228aea225e36c4df782373577"
+  },
+  "comparison_kind": "retrospective_against_contemporaneous_snapshot",
+  "registry_digest_mismatches": [],
+  "disposition_digest_mismatches": [],
+  "protected_ae1_unchanged": true,
+  "new_target_a_records": {
+    "registration_rrc_a": "65e269ae37c01e1a19ad8c5a31df66ff7950f07749e3e29d97c0fa4a69f49ad2",
+    "disposition_rrc_a": "f1385fc857d359594d9a6fa601fa7993b58b6b1a471727e27e447a993ba25cd2"
+  },
+  "tolerance_bytes_unchanged": 64,
+  "protected_selected": {
+    "ae-1_registry_unchanged": true,
+    "qualified-3_registry_unchanged": true,
+    "ae-1_disposition_unchanged": true,
+    "qualified-3_disposition_unchanged": true
+  }
+}

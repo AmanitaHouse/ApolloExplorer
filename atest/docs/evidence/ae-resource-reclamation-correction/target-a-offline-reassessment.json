@@ -1,0 +1,35 @@
+{
+  "schema": "apolloexplorer.ae_rrc_target_a_offline_reassessment.v1",
+  "run_id": "2bc72b2c-c00a-4c94-ac7e-d6318ce58ed8",
+  "original_acceptance": {
+    "schema": "apolloexplorer.qualified_lifecycle_acceptance.v1",
+    "scope": "qualified_environment",
+    "verdict": "REJECTED",
+    "exit_code": 1,
+    "teardown_verified": true,
+    "reclaim_within_tolerance": false,
+    "reclaim_delta_bytes": 176,
+    "evidence_problems": [
+      "workspace parent ownership and release evidence is missing or inconsistent"
+    ]
+  },
+  "original_disposition_preserved": true,
+  "original_result_not_altered": true,
+  "reassessment_acceptance": {
+    "schema": "apolloexplorer.qualified_lifecycle_acceptance.v1",
+    "scope": "qualified_environment",
+    "verdict": "DEFECT_DETECTION_DEMONSTRATED",
+    "exit_code": 2,
+    "teardown_verified": true,
+    "reclaim_within_tolerance": false,
+    "reclaim_delta_bytes": 176,
+    "evidence_problems": []
+  },
+  "inspect_evidence_problems": [],
+  "ownership_problem_cleared": true,
+  "remaining_non_reclaim_problems": [],
+  "disposition_record_verified": true,
+  "contact_still_refused": true,
+  "network_isolation_limitation": "Target A did not retain positively enforced host containment evidence; do not claim that run was network-isolated.",
+  "reclaim_delta_bytes": 176
+}

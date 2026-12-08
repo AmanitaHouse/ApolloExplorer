@@ -27,11 +27,12 @@ if str(ATEST_ROOT) not in sys.path:
     sys.path.insert(0, str(ATEST_ROOT))
 
 import qualified_acceptance as acceptance  # noqa: E402
+from disposition_record import verify_registered_disposition_record  # noqa: E402
 from evidence_output import write_once_json  # noqa: E402
 
 # Merged main after ATestFramework PR #51 + #50 squash-merges.
 # Historical live run 235c6bf4 used e05575f25bdce78c28340e94e3c2e1079c0192de.
-PINNED_FRAMEWORK_COMMIT = "9bbc5ea87914285380ded6095df1f68f11548ed7"
+PINNED_FRAMEWORK_COMMIT = "8e54de252c8d9b790f66914f718671d52637111b"
 HISTORICAL_LIVE_FRAMEWORK_COMMIT = "e05575f25bdce78c28340e94e3c2e1079c0192de"
 PINNED_FRAMEWORK_REPOSITORY = "https://github.com/AmanitaHouse/ATestFramework"
 OBJECTIVE_ID = "APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE"
@@ -435,8 +436,13 @@ def _cmd_inner(args: argparse.Namespace) -> int:
         if q_run_id
         else (None, None, ["qualification run_id missing"])
     )
-    after_q_ok, after_q_reason, after_q_disp = inspect_registered_disposition(
-        reg, registry_root=registry.root, allow_active_self_lock=True
+    after_q_admit_ok, after_q_admit_reason, after_q_disp = (
+        inspect_registered_disposition(
+            reg, registry_root=registry.root, allow_active_self_lock=True
+        )
+    )
+    after_q_rec_ok, after_q_rec_reason, after_q_rec_disp, after_q_rec = (
+        verify_registered_disposition_record(reg, registry_root=registry.root)
     )
     accepted = bool(
         q_proc.returncode == 0
@@ -444,8 +450,10 @@ def _cmd_inner(args: argparse.Namespace) -> int:
         and profile.get("verdict") == "ACCEPT"
         and cold_provenance
         and not q_problems
-        and after_q_ok
+        and after_q_admit_ok
         and after_q_disp.value == "CLEAN"
+        and after_q_rec_ok
+        and after_q_rec_disp.value == "CLEAN"
     )
     report: dict[str, Any] = {
         "qualification": {
@@ -454,9 +462,12 @@ def _cmd_inner(args: argparse.Namespace) -> int:
             "result": q_result,
             "profile": profile,
             "evidence_problems": q_problems,
-            "disposition_after": after_q_disp.value,
-            "disposition_reason": after_q_reason,
-            "disposition_verified": after_q_ok,
+            "disposition_after": after_q_rec_disp.value,
+            "disposition_reason": after_q_admit_reason,
+            "disposition_record_reason": after_q_rec_reason,
+            "disposition_verified": after_q_rec_ok,
+            "contact_admitted": after_q_admit_ok,
+            "disposition_record": after_q_rec,
             "accepted": accepted,
             "application_contacted_when_blocked": False,
         }
@@ -516,8 +527,15 @@ def _cmd_inner(args: argparse.Namespace) -> int:
             if app_run_id
             else ({}, ["application run_id missing"])
         )
-        _ok, reason, disposition_after = inspect_registered_disposition(
+        admit_ok, admit_reason, admit_disp = inspect_registered_disposition(
             reg, registry_root=registry.root, allow_active_self_lock=True
+        )
+        rec_ok, rec_reason, disposition_after, rec_detail = (
+            verify_registered_disposition_record(
+                reg,
+                registry_root=registry.root,
+                expected_run_id=app_run_id or None,
+            )
         )
         report["application"] = {
             "exit_code": app_proc.returncode,
@@ -526,8 +544,12 @@ def _cmd_inner(args: argparse.Namespace) -> int:
             "evidence": facts,
             "evidence_problems": app_problems,
             "disposition_after": disposition_after.value,
-            "disposition_reason": reason,
-            "disposition_verified": _ok,
+            "disposition_reason": admit_reason,
+            "disposition_record_reason": rec_reason,
+            "disposition_verified": rec_ok,
+            "contact_admitted": admit_ok,
+            "contact_admission_disposition": admit_disp.value,
+            "disposition_record": rec_detail,
         }
     write_once_json(inv / "inner-session-report.json", report)
     return 0

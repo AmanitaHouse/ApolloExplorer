@@ -1,0 +1,39 @@
+{
+  "name": "prepare",
+  "stage": 4,
+  "payload": {
+    "phase": "prepare",
+    "paths": [
+      "RAM:atest/ae-lifecycle/",
+      "RAM:atest/ae-lifecycle/owned-marker"
+    ],
+    "owned_paths": [
+      "RAM:atest/ae-lifecycle/",
+      "RAM:atest/ae-lifecycle/owned-marker"
+    ],
+    "free_bytes": 9555040,
+    "workspace_parent": {
+      "path": "RAM:atest",
+      "owned": true,
+      "events": [
+        {
+          "event": "acquire",
+          "path": "RAM:atest",
+          "observed_at": "2026-12-08T03:02:24Z",
+          "outcome": "created_owned"
+        }
+      ],
+      "leaf_events": [
+        {
+          "event": "acquire",
+          "path": "RAM:atest/ae-lifecycle",
+          "observed_at": "2026-12-08T03:02:24Z",
+          "absence_basis": "parent_created_by_run",
+          "outcome": "created_owned"
+        }
+      ],
+      "ownership_unestablished": []
+    }
+  },
+  "note": ""
+}

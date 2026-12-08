@@ -27,13 +27,13 @@ python -m pip install "git+https://github.com/AmanitaHouse/ATestFramework.git@<P
 ```
 
 For `APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION`, `<PINNED_FRAMEWORK_COMMIT>`
-is `9bbc5ea87914285380ded6095df1f68f11548ed7` (ATestFramework PR #52 head;
-narrow RRC objective grant), enforced by
-`tools/run_ae_resource_reclamation_correction.py`. The closed qualified
-lifecycle acceptance runner still documents `42fdcdf52993885b1658d06f528a4951c5e5b0c7`.
-Historical live run `235c6bf4` used
-`e05575f25bdce78c28340e94e3c2e1079c0192de`; that execution identity remains
-preserved in its evidence package.
+is `8e54de252c8d9b790f66914f718671d52637111b` (ATestFramework PR #52
+squash-merged to `main`), enforced by
+`tools/run_ae_resource_reclamation_correction.py`. Target A live execution used
+historical revision `9bbc5ea87914285380ded6095df1f68f11548ed7`. Historical
+qualified-lifecycle live run `235c6bf4` used
+`e05575f25bdce78c28340e94e3c2e1079c0192de`; those execution identities remain
+preserved in their evidence packages.
 
 ## Qualified lifecycle objective
 

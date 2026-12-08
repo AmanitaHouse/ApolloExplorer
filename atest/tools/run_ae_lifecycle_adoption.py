@@ -41,7 +41,7 @@ ADOPTION_DIR = ATEST_ROOT / "evidence" / "adoption"
 ARTEFACT_ROOT = ADOPTION_DIR / "artefacts"
 SUMMARY_NAME = "AE_LIFECYCLE_ADOPTION_RUN.json"
 
-PINNED_FRAMEWORK_COMMIT = "9bbc5ea87914285380ded6095df1f68f11548ed7"
+PINNED_FRAMEWORK_COMMIT = "8e54de252c8d9b790f66914f718671d52637111b"
 PINNED_FRAMEWORK_REPO_PREFIX = "https://github.com/AmanitaHouse/ATestFramework"
 
 TEST_ID = "lifecycle.ae.disposable.minimal"

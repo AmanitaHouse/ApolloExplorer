@@ -300,6 +300,8 @@ def test_functional_pass_requires_measured_reclaim_within_tolerance() -> None:
             },
             "evidence": {
                 "reclaim_delta_bytes": 0,
+                "reclaim_baseline_free_bytes": 1000,
+                "reclaim_final_free_bytes": 1000,
                 "non_reclaim_evidence_problems": [],
             },
             "evidence_problems": [],
@@ -311,7 +313,12 @@ def test_functional_pass_requires_measured_reclaim_within_tolerance() -> None:
     assert acceptance.assess(base)["verdict"] == acceptance.FUNCTIONAL_PASS
     bad = json.loads(json.dumps(base))
     bad["application"]["evidence"]["reclaim_delta_bytes"] = 176
+    bad["application"]["evidence"]["reclaim_final_free_bytes"] = 824
     assert acceptance.assess(bad)["verdict"] == acceptance.REJECTED
+    incomplete = json.loads(json.dumps(base))
+    del incomplete["application"]["evidence"]["reclaim_baseline_free_bytes"]
+    del incomplete["application"]["evidence"]["reclaim_final_free_bytes"]
+    assert acceptance.assess(incomplete)["verdict"] == acceptance.REJECTED
 
 
 def test_defect_detection_requires_valid_excess_measurement_not_reclaim_wording() -> None:
@@ -776,9 +783,10 @@ def test_durable_application_evidence_contract(tmp_path: Path) -> None:
         evidence_dir / "04_prepare.json",
         {"payload": {"workspace_parent": parent_summary}},
     )
+    # Framework runner wraps cleanup adapter payload under payload.result.
     _write_json(
         evidence_dir / "08_cleanup.json",
-        {"payload": {"workspace_parent": parent_summary}},
+        {"payload": {"result": {"workspace_parent": parent_summary}, "verify": []}},
     )
     _write_json(
         evidence_dir / "05_application_lifecycle.json",
@@ -845,6 +853,10 @@ def test_durable_application_evidence_contract(tmp_path: Path) -> None:
                 },
                 "evidence": {
                     "reclaim_delta_bytes": facts["reclaim_delta_bytes"],
+                    "reclaim_baseline_free_bytes": facts.get(
+                        "reclaim_baseline_free_bytes"
+                    ),
+                    "reclaim_final_free_bytes": facts.get("reclaim_final_free_bytes"),
                     "non_reclaim_evidence_problems": facts.get(
                         "non_reclaim_evidence_problems"
                     )

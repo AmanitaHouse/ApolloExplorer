@@ -328,6 +328,7 @@ def test_consumer_tools_write_evidence_only_through_write_once_helpers():
     # writers remain write-once.
     skip = {
         "package_ae_qualified_review_evidence.py",
+        "package_ae_rrc_target_a_evidence.py",
         "reassess_ae_retained_evidence.py",
         "verify_ae_network_isolation.py",
     }
