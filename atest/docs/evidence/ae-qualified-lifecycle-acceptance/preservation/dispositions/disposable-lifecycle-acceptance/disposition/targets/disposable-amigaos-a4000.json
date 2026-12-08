@@ -1,0 +1,15 @@
+{
+  "target_id": "disposable-amigaos-a4000",
+  "disposition": "TAINTED",
+  "reason": "application lifecycle evidence failed: free memory not restored to baseline (baseline=9468088, final=9258360) [run 289d6efd-47ce-4180-87c8-0d5f14abb998]",
+  "recovery_verified": false,
+  "operator_confirmed": false,
+  "recovery_evidence_path": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\disposable-lifecycle-acceptance\\disposition\\recovery\\disposable-amigaos-a4000-392109fe.json",
+  "incomplete_run_ids": [
+    "e0186352-c5d0-41d6-8fac-dd9729bf9ca2"
+  ],
+  "recovery_requirements": [
+    "reclaim_verified"
+  ],
+  "updated_at": "2026-12-06T04:39:35.521794+00:00"
+}

@@ -1,0 +1,12 @@
+{
+  "target_id": "amigaos31-a4000-indep-2",
+  "disposition": "TAINTED",
+  "reason": "runner error: refusing registration modification for held target 'amigaos31-a4000-indep-2': target amigaos31-a4000-indep-2 already has an active execution in progress (pid=16904)",
+  "recovery_verified": false,
+  "operator_confirmed": false,
+  "recovery_evidence_path": "",
+  "incomplete_run_ids": [],
+  "recovery_requirements": [],
+  "taint_run_id": "62dc38c8-f92a-41f0-9f78-53651e19a457",
+  "updated_at": "2026-12-06T12:21:04.823115+00:00"
+}

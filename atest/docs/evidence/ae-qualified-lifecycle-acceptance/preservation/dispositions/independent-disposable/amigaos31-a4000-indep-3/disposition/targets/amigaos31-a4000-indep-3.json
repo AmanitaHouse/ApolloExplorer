@@ -1,0 +1,12 @@
+{
+  "target_id": "amigaos31-a4000-indep-3",
+  "disposition": "TAINTED",
+  "reason": "runner error: No module named 'PIL'",
+  "recovery_verified": false,
+  "operator_confirmed": false,
+  "recovery_evidence_path": "",
+  "incomplete_run_ids": [],
+  "recovery_requirements": [],
+  "taint_run_id": "a0c1fa3b-c9cf-4b18-b383-4dbed99b706e",
+  "updated_at": "2026-12-06T12:25:33.571837+00:00"
+}

@@ -1,0 +1,50 @@
+{
+  "id": "apolloexplorer.environment_qualification",
+  "description": "ADR-0015 qualification of the disposable AmigaOS 3.1 Workbench NewShell profile before ApolloExplorer contact.",
+  "environment": "workbench",
+  "required_capabilities": [
+    "diag.environment_qualification",
+    "obs.amiga_dos_command",
+    "sim.baseline",
+    "sim.cleanup",
+    "sim.filesystem"
+  ],
+  "resources": {
+    "min_free_bytes": 1048576,
+    "max_scratch_bytes": 65536
+  },
+  "safety": {
+    "write_scope": "ram_volatile",
+    "allow_unclassified_writes": false
+  },
+  "prepare": [],
+  "execute": [
+    {
+      "op": "qualify_execution_environment",
+      "plan": "Q-amigaos31-a4000-workbench-newshell"
+    }
+  ],
+  "assertions": [
+    {
+      "kind": "return_code_equals",
+      "value": 0
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "baseline"
+    }
+  ],
+  "cleanup": [
+    {
+      "op": "rmdir",
+      "path": "RAM:atest/lifecycle-disposable/"
+    }
+  ],
+  "cleanup_verify": [
+    {
+      "kind": "path_absent",
+      "path": "RAM:atest/lifecycle-disposable/"
+    }
+  ]
+}

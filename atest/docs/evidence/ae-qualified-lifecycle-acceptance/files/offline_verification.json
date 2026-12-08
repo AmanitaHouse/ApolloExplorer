@@ -1,0 +1,28 @@
+{
+  "recorded_at": "2026-12-08T02:17:06Z",
+  "checkout_revision": "0c0bc27b7307ebfd02fb880d8d2e70f6ada836df",
+  "tracked_tree_dirty": false,
+  "interpreter": "D:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Scripts\\python.exe",
+  "python_version": "3.13.14",
+  "atestframework_module": "D:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Lib\\site-packages\\atestframework\\__init__.py",
+  "atestframework_direct_url": {
+    "url": "https://github.com/AmanitaHouse/ATestFramework.git",
+    "vcs_info": {
+      "vcs": "git",
+      "commit_id": "42fdcdf52993885b1658d06f528a4951c5e5b0c7",
+      "requested_revision": "42fdcdf52993885b1658d06f528a4951c5e5b0c7"
+    }
+  },
+  "command": "python -m pytest tests/test_qualified_lifecycle.py tests/unit/test_consumer_adoption_contracts.py -q",
+  "collected": [
+    "33 tests collected in 0.20s"
+  ],
+  "result": [
+    ".................................                                        [100%]",
+    "33 passed in 5.20s"
+  ],
+  "exit_code": 0,
+  "stricter_retained_reassessment_verdict": "REJECTED",
+  "stricter_retained_reassessment_problem_count": 3,
+  "stricter_retained_reassessment_delta_bytes": 176
+}

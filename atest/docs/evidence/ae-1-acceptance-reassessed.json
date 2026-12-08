@@ -1,0 +1,42 @@
+{
+  "source_summary": "evidence/adoption/runs/ae-qualified-lifecycle-ae-1-summary.json",
+  "source_disposition": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition",
+  "evaluator": "qualified_acceptance.inspect_application_evidence + assess (stricter contract)",
+  "live_write_once_preserved": true,
+  "live_write_once_verdict_unchanged": true,
+  "application_evidence_problems": [
+    "workspace parent ownership and release evidence is missing or inconsistent",
+    "art-filesystem-b5685959d18838db ambiguous or inconsistent acquisition refused",
+    "art-filesystem-cb5ed829fc4803f1 ambiguous or inconsistent acquisition refused"
+  ],
+  "acceptance": {
+    "schema": "apolloexplorer.qualified_lifecycle_acceptance.v1",
+    "scope": "qualified_environment",
+    "verdict": "REJECTED",
+    "exit_code": 1,
+    "teardown_verified": true,
+    "reclaim_within_tolerance": false,
+    "reclaim_delta_bytes": 176,
+    "evidence_problems": [
+      "workspace parent ownership and release evidence is missing or inconsistent",
+      "art-filesystem-b5685959d18838db ambiguous or inconsistent acquisition refused",
+      "art-filesystem-cb5ed829fc4803f1 ambiguous or inconsistent acquisition refused"
+    ]
+  },
+  "reclaim_delta_bytes": 176,
+  "domain_counts": {
+    "baseline_observation": 1,
+    "application_ready_baseline": 1,
+    "filesystem": 5,
+    "target_health": 2,
+    "process_termination": 2,
+    "resources": 2
+  },
+  "qualification_run_id": "053ba244-fbf4-4d33-8442-f1af7444f3f2",
+  "application_run_id": "235c6bf4-6662-4051-9fd9-16d0c09b36a2",
+  "disposition_after": "TAINTED",
+  "teardown_verified": true,
+  "protected_records_unchanged": true,
+  "historical_289d6efd_delta": 209728,
+  "notes": "Offline reassessment under the stricter evidence contract against the original retained host artefacts. Ambiguous acquisition records prevent DEFECT_DETECTION_DEMONSTRATED because reclamation is not the only failed requirement. The original live summary remains write-once; measured reclaim \u0394176 and TAINTED disposition remain valid regardless of this subsequent acceptance classification."
+}

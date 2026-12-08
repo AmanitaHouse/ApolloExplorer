@@ -1,0 +1,22 @@
+{
+  "schema": "atestframework.host_admission_authority.v1",
+  "registry_root": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\target-registry",
+  "established_at": "2026-12-07T02:24:57Z",
+  "protected_targets": [
+    {
+      "machine_id": "disposable-amigaos-a4000",
+      "endpoint_port": 16801,
+      "authoritative_disposition_dir": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\disposable-lifecycle-acceptance\\disposition",
+      "config_paths": [
+        "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\physical-enablement\\A4000Test-shell-route-disposable.uae",
+        "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\physical-enablement\\A4000Test-R92-disposable.uae",
+        "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\physical-enablement\\A4000Test-R94-disposable.uae"
+      ],
+      "writable_paths": [
+        "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\physical-enablement\\disposable-r92-a4000\\DH0",
+        "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\physical-enablement\\disposable-r92-a4000\\DH1"
+      ],
+      "emulator_kind": "winuae"
+    }
+  ]
+}

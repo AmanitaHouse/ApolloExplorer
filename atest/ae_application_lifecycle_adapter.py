@@ -17,7 +17,6 @@ Constraints:
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import socket
@@ -26,7 +25,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, ClassVar, Mapping
 
 ATEST_ROOT = Path(__file__).resolve().parent
 if str(ATEST_ROOT) not in sys.path:
@@ -40,6 +39,7 @@ from atestframework.adapt.amigent.disposable_endpoint import (  # noqa: E402
     DISPOSABLE_MACHINE_ID,
     assert_adapter_disposable_identity,
     require_disposable_endpoint,
+    require_registered_disposable_for_loopback,
 )
 from atestframework.adapt.amigent.disposable_observations import (  # noqa: E402
     observe_filesystem_path,
@@ -52,6 +52,7 @@ from atestframework.adapt.amigent.echo_shell_route_admission import (  # noqa: E
 )
 from atestframework.adapt.amigent.resource_measure import (  # noqa: E402
     measure_via_channel,
+    snapshot_from_sysinfo,
 )
 from atestframework.adapt.errors import (  # noqa: E402
     AdapterError,
@@ -67,6 +68,29 @@ from atestframework.adapt.protocol import (  # noqa: E402
 from atestframework.adapt.registry import (  # noqa: E402
     get_adapter_factory,
     register_adapter,
+)
+from atestframework.adapt.application_ready_baseline import (  # noqa: E402
+    APPLICATION_READY_BASELINE_DOMAIN,
+    ApplicationReadyBaselineAdmission,
+    ApplicationReadyBaselineRegistry,
+)
+from atestframework.adapt.live_baseline import (  # noqa: E402
+    LIVE_BASELINE_DOMAIN,
+    LIVE_PROVENANCE_SOURCE,
+    LIVE_PROVENANCE_TIER,
+    build_live_baseline_artefact,
+)
+from atestframework.adapt.live_baseline import utc_timestamp as live_utc_timestamp  # noqa: E402
+from atestframework.admit.disposable_registry import (  # noqa: E402
+    DisposableTargetRegistration,
+    DisposableTargetRegistry,
+    LiveSessionAdmissionReceipt,
+    TargetAdmissionError,
+    verify_no_state_dir_bypass,
+)
+from atestframework.admit.registered_binding import (  # noqa: E402
+    bound_run_id,
+    is_genuine_binding,
 )
 from atestframework.lifecycle.application_lifecycle import (  # noqa: E402
     ABSOLUTE_MAX_RECLAIM_TOLERANCE_BYTES,
@@ -87,6 +111,13 @@ from atestframework.lifecycle.durable_artefacts import (  # noqa: E402
     DurableRetainedArtefactStore,
 )
 from atestframework.model.types import Operation  # noqa: E402
+from atestframework.qualification_profile import (  # noqa: E402
+    PROFILE_ID,
+    PROFILE_OPERATING_SYSTEM,
+    PROFILE_ROUTE_ID,
+    build_application_ready_baseline_record,
+)
+from atestframework.target_config import TargetConfigError  # noqa: E402
 
 from protocol.client import ApolloExplorerClient, ShutdownAck  # noqa: E402
 from protocol.constants import MAIN_LISTEN_PORTNUMBER, PMT_CLOSING  # noqa: E402
@@ -97,7 +128,13 @@ LIFECYCLE_OP = "observe_application_lifecycle"
 FIXTURE = json.loads(
     (ATEST_ROOT / "fixtures" / "ram_dir_fixture.json").read_text(encoding="utf-8")
 )
-DEFAULT_SERVER = ATEST_ROOT / "artifacts" / "ApolloExplorerSrv"
+DEFAULT_SERVER = (
+    ATEST_ROOT
+    / "artifacts"
+    / "builds"
+    / "d6b8583-a0a164b7571c"
+    / "ApolloExplorerSrv"
+)
 DEFAULT_LAUNCHER = ATEST_ROOT / "artifacts" / "ae_lifecycle_launcher"
 DEFAULT_ARTEFACT_ROOT = ATEST_ROOT / "evidence" / "adoption" / "artefacts"
 
@@ -131,16 +168,56 @@ def _norm_dir(path: str) -> str:
     return path.rstrip("/") + "/"
 
 
-def _sha_of(path: Path) -> str:
-    sidecar = Path(str(path) + ".sha256")
-    if sidecar.is_file():
-        return sidecar.read_text(encoding="utf-8").split()[0].lower()
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+class _OwnershipUnavailable(Exception):
+    """The listing needed to establish ownership failed or was ambiguous."""
+
+
+def _directory_present(list_dir: Any, parent: str, name: str) -> bool:
+    """Return directory presence from its parent's successful listing."""
+    try:
+        entries = list(list_dir(parent))
+    except Exception as exc:  # noqa: BLE001
+        raise _OwnershipUnavailable(f"listing {parent} failed: {exc}") from exc
+    present = False
+    for entry in entries:
+        entry_name = entry.get("name") if isinstance(entry, dict) else None
+        if not isinstance(entry_name, str) or not entry_name:
+            raise _OwnershipUnavailable(f"unrecognised entry in {parent} listing")
+        if entry_name.lower() != name.lower():
+            continue
+        kind = entry.get("type")
+        if kind is not None and str(kind).upper() not in {"DIR", "DRAWER"}:
+            raise _OwnershipUnavailable(
+                f"{name} in {parent} exists and is not a directory"
+            )
+        present = True
+    return present
+
+
+def _nested_directory_present(list_dir: Any, path: str) -> bool:
+    """Check a nested drawer without listing a parent known to be absent."""
+    leaf = path.rstrip("/")
+    if ":" not in leaf:
+        raise _OwnershipUnavailable(f"path is not Amiga absolute: {path}")
+    volume, rest = leaf.split(":", 1)
+    parts = [part for part in rest.split("/") if part]
+    if not parts:
+        raise _OwnershipUnavailable(f"cannot assess volume root: {path}")
+    current = f"{volume}:"
+    for index, part in enumerate(parts):
+        if not _directory_present(list_dir, current, part):
+            return False
+        if index < len(parts) - 1:
+            current = f"{current}{part}" if current.endswith(":") else f"{current}/{part}"
+    return True
 
 
 @dataclass
 class AeApplicationLifecycleAdapter:
     """Non-fictional disposable ApolloExplorer lifecycle adapter (ADR-0013)."""
+
+    registered_adapter_name: ClassVar[str] = ADAPTER_NAME
+    real_target_transport: ClassVar[bool] = True
 
     host: str
     port: int
@@ -155,7 +232,10 @@ class AeApplicationLifecycleAdapter:
     disposable_lifecycle_observation: bool = True
     objective_authorised: bool = False
     require_tls: bool = False
-    expected_machine_id: str = DISPOSABLE_MACHINE_ID
+    expected_machine_id: str = ""
+    registration: DisposableTargetRegistration | None = None
+    allow_unregistered_offline_test: bool = False
+    last_session_receipt: LiveSessionAdmissionReceipt | None = None
     launcher_binary_path: Path | None = None
     server_binary_path: Path | None = None
     launcher_workload_id: str = "apolloexplorer.lifecycle_launcher"
@@ -196,19 +276,45 @@ class AeApplicationLifecycleAdapter:
     scratch_used_bytes: int = 0
     _contact_count: int = 0
     _acquired_dirs: list[str] = field(default_factory=list)
-    _created_session_parent: bool = False
+    owned_workspace_parent: str | None = None
+    workspace_parent_events: list[dict[str, Any]] = field(default_factory=list)
+    workspace_leaf_events: list[dict[str, Any]] = field(default_factory=list)
+    workspace_ownership_unestablished: list[str] = field(default_factory=list)
     _server_started: bool = False
     _shutdown_sent: bool = False
     _shutdown_ack: dict[str, Any] | None = None
     _lifecycle_detail: dict[str, Any] = field(default_factory=dict)
+    qualified_environment_admission: dict[str, Any] | None = None
+    application_ready_registry: ApplicationReadyBaselineRegistry = field(
+        default_factory=ApplicationReadyBaselineRegistry
+    )
+    application_ready_record: dict[str, Any] | None = None
+    application_ready_admission: ApplicationReadyBaselineAdmission | None = None
+    application_ready_artefact: dict[str, Any] | None = None
+    live_baseline_markers: dict[str, Any] | None = None
+    _last_sysinfo: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
+        if self.registration is None and not self.allow_unregistered_offline_test:
+            raise TargetAdmissionError(
+                "ae_application_lifecycle requires an internally bound disposable "
+                "target registration; fixed host/port construction is refused"
+            )
+        if self.registration is not None:
+            self.expected_machine_id = self.registration.machine_id
+        elif not self.expected_machine_id:
+            self.expected_machine_id = DISPOSABLE_MACHINE_ID
         require_disposable_endpoint(
             host=self.host,
             port=self.port,
             roster=self.roster,
             machine_id=self.expected_machine_id,
+            registration=self.registration,
         )
+        if self.durable_artefact_root is None and self.registration is not None:
+            self.durable_artefact_root = (
+                Path(self.registration.authoritative_disposition_dir) / "artefacts"
+            )
         self.lifecycle_max_tolerance = self._clamp(self.lifecycle_max_tolerance)
         if self.durable_artefact_root is not None:
             self.artefact_store = DurableRetainedArtefactStore(
@@ -223,6 +329,26 @@ class AeApplicationLifecycleAdapter:
 
     def physical_contact_allowed(self) -> bool:
         return bool(self.objective_authorised)
+
+    def validate_run_scope(self, defn: Any) -> None:
+        self._before_contact(pre_run=True)
+
+    def verify_authoritative_store(self, store: Any, *, ownership_id: str) -> None:
+        if ownership_id != self.expected_machine_id:
+            raise TargetAdmissionError(
+                f"disposition ownership mismatch: {ownership_id!r} != "
+                f"{self.expected_machine_id!r}"
+            )
+        binding = getattr(self, "registered_loopback_binding", None)
+        if not is_genuine_binding(binding) or binding.machine_id != self.expected_machine_id:
+            raise TargetAdmissionError(
+                "ApolloExplorer lifecycle run is not bound to its authoritative "
+                "registered disposition"
+            )
+        verify_no_state_dir_bypass(
+            self.registration or DisposableTargetRegistry().load(self.expected_machine_id),
+            getattr(store, "root", None),
+        )
 
     def probe_capabilities(self) -> CapabilitySet:
         return CapabilitySet(
@@ -260,16 +386,16 @@ class AeApplicationLifecycleAdapter:
         self.lifecycle_session_id = session_id
         self.lifecycle_max_tolerance = self._clamp(max_reclaim_tolerance_bytes)
         self._acquired_dirs = []
-        self._created_session_parent = False
+        self.owned_workspace_parent = None
+        self.workspace_parent_events.clear()
+        self.workspace_leaf_events.clear()
+        self.workspace_ownership_unestablished.clear()
         self._server_started = False
         self._shutdown_sent = False
         self._shutdown_ack = None
         self._lifecycle_detail = {}
         self.pending_acquisitions.clear()
-        if self.durable_artefact_root is not None:
-            root = Path(self.durable_artefact_root) / run_id
-            self.artefact_store = DurableRetainedArtefactStore(root=root)
-            setattr(self.artefact_store, "require_semantic_payloads", True)
+        self._use_run_artefact_store(run_id)
 
     def verified_session_acquisitions(self) -> list[VerifiedAcquisition]:
         items = list(self.pending_acquisitions)
@@ -280,15 +406,43 @@ class AeApplicationLifecycleAdapter:
     def _clamp(value: int) -> int:
         return max(0, min(int(value), ABSOLUTE_MAX_RECLAIM_TOLERANCE_BYTES))
 
-    def _before_contact(self) -> None:
+    def _before_contact(self, *, pre_run: bool = False) -> None:
         assert_adapter_disposable_identity(self)
-        if self.lifecycle_target_id:
-            require_disposable_endpoint(
-                host=self.host,
-                port=self.port,
-                roster=self.roster,
-                target_id=self.lifecycle_target_id,
+        binding = getattr(self, "registered_loopback_binding", None)
+        if binding is not None and binding.machine_id != self.expected_machine_id:
+            raise AdapterError(
+                f"run binding {binding.machine_id!r} does not match registered "
+                f"machine {self.expected_machine_id!r}"
             )
+        receipt = require_registered_disposable_for_loopback(
+            host=self.host,
+            port=self.port,
+            adapter_name=self.registered_adapter_name,
+            binding=binding,
+            allow_active_self_lock=True,
+            pre_run_admission=pre_run,
+        )
+        assert receipt is not None
+        self.registration = receipt.registration
+        self.last_session_receipt = receipt
+        if self.durable_artefact_root is None:
+            self.durable_artefact_root = receipt.authoritative_disposition_dir / "artefacts"
+        if self.lifecycle_run_id:
+            self._use_run_artefact_store(self.lifecycle_run_id)
+
+    def _use_run_artefact_store(self, run_id: str) -> None:
+        if self.durable_artefact_root is None:
+            return
+        root = Path(self.durable_artefact_root) / run_id
+        current = getattr(self.artefact_store, "root", None)
+        if current is not None and Path(current).resolve() == root.resolve():
+            return
+        self.artefact_store = (
+            DurableRetainedArtefactStore.load(root)
+            if (root / "index.json").is_file()
+            else DurableRetainedArtefactStore(root=root)
+        )
+        setattr(self.artefact_store, "require_semantic_payloads", True)
 
     # ------------------------------------------------------------------
     # Resources / baseline
@@ -309,6 +463,7 @@ class AeApplicationLifecycleAdapter:
                 self._open_channel,
                 scratch_used_bytes=self.scratch_used_bytes,
                 reserve_bytes=1024 * 1024,
+                on_sysinfo=self._observe_sysinfo,
             )
         except CommunicationsError:
             raise
@@ -319,6 +474,8 @@ class AeApplicationLifecycleAdapter:
         return snap
 
     def capture_baseline(self) -> BaselineSnapshot:
+        self.live_baseline_markers = None
+        self._last_sysinfo = None
         snap = self.read_resources()
         self.baseline = BaselineSnapshot(
             free_bytes=snap.free_bytes,
@@ -327,7 +484,149 @@ class AeApplicationLifecycleAdapter:
             environment=self.environment,
             notes="ae_application_lifecycle_winuae",
         )
+        if self._last_sysinfo is not None:
+            self._retain_live_baseline(self._last_sysinfo, snap.free_bytes)
+            if self.qualified_environment_admission is not None:
+                self._establish_application_ready_baseline(self._last_sysinfo)
         return self.baseline
+
+    def _observe_sysinfo(self, info: dict[str, Any]) -> None:
+        self._last_sysinfo = {
+            "observed_at": live_utc_timestamp(),
+            "sysinfo": dict(info),
+        }
+
+    @staticmethod
+    def _memory_from_sysinfo(info: dict[str, Any]) -> dict[str, int]:
+        try:
+            total = int(str(info["total_free"]).strip())
+            chip = int(str(info["chip_free"]).strip())
+            fast = int(str(info["fast_free"]).strip())
+        except (KeyError, TypeError, ValueError) as exc:
+            raise AdapterError(
+                "application-ready sysinfo lacks total/chip/fast free-memory fields"
+            ) from exc
+        if total != chip + fast:
+            raise AdapterError(
+                "application-ready sysinfo total_free does not equal chip_free + fast_free"
+            )
+        return {"total_free": total, "chip_free": chip, "fast_free": fast}
+
+    def _retain_live_baseline(
+        self, reading: dict[str, Any], free_bytes: int
+    ) -> None:
+        binding = getattr(self, "registered_loopback_binding", None)
+        run_id = bound_run_id(binding)
+        if not run_id or not is_genuine_binding(binding):
+            return
+        _snap, observer = snapshot_from_sysinfo(reading["sysinfo"])
+        self._use_run_artefact_store(run_id)
+        record = self.artefact_store.retain(
+            domain=LIVE_BASELINE_DOMAIN,
+            payload=build_live_baseline_artefact(
+                run_id=run_id,
+                session_id=binding.session_id,
+                target_id=binding.machine_id,
+                objective_id=binding.objective_id,
+                observer=observer,
+                observed_at=reading["observed_at"],
+                free_bytes=free_bytes,
+                sysinfo=reading["sysinfo"],
+            ),
+        )
+        self.live_baseline_markers = {
+            "live_current_run_observation": True,
+            "live_baseline_provenance_tier": LIVE_PROVENANCE_TIER,
+            "live_baseline_provenance_source": LIVE_PROVENANCE_SOURCE,
+            "live_baseline_run_id": run_id,
+            "live_baseline_session_id": binding.session_id,
+            "live_baseline_target_id": binding.machine_id,
+            "live_baseline_observer": observer,
+            "live_baseline_observed_at_utc": reading["observed_at"],
+            "live_baseline_artefact_id": record.artefact_id,
+            "live_baseline_content_digest": record.content_digest,
+        }
+
+    def public_baseline_metadata(self) -> dict[str, Any] | None:
+        if self.live_baseline_markers is None:
+            return None
+        return {"fictional": False, "live": dict(self.live_baseline_markers)}
+
+    def _establish_application_ready_baseline(
+        self, reading: dict[str, Any]
+    ) -> None:
+        package = self.qualified_environment_admission or {}
+        evidence = package.get("qualification_evidence")
+        binding = getattr(self, "registered_loopback_binding", None)
+        run_id = bound_run_id(binding)
+        if not run_id or not is_genuine_binding(binding):
+            raise AdapterError(
+                "application-ready baseline requires a run-bound admission"
+            )
+        if not isinstance(evidence, dict):
+            raise AdapterError(
+                "qualified environment admission has no qualification evidence"
+            )
+        for field, actual in (
+            ("objective_id", binding.objective_id),
+            ("target_id", binding.machine_id),
+            ("session_id", binding.session_id),
+        ):
+            if evidence.get(field) != actual:
+                raise AdapterError(
+                    f"qualification evidence {field} does not match application run"
+                )
+        record = build_application_ready_baseline_record(
+            self._memory_from_sysinfo(reading["sysinfo"]),
+            qualification_evidence=evidence,
+            cold_baseline=package.get("cold_baseline") or {},
+            observed_at=str(reading["observed_at"]),
+            run_id=str(evidence.get("run_id") or ""),
+            objective_id=binding.objective_id,
+            target_id=binding.machine_id,
+            operating_system=PROFILE_OPERATING_SYSTEM,
+            route_id=PROFILE_ROUTE_ID,
+            boot_id=str(evidence.get("boot_id") or ""),
+            session_id=binding.session_id,
+        )
+        admission = self.application_ready_registry.establish(record)
+        retained = self.artefact_store.retain(
+            domain=APPLICATION_READY_BASELINE_DOMAIN,
+            payload={
+                "binding": {
+                    "run_id": run_id,
+                    "qualification_run_id": evidence["run_id"],
+                    "objective_id": binding.objective_id,
+                    "target_id": binding.machine_id,
+                    "session_id": binding.session_id,
+                    "verification_stage": "baseline",
+                },
+                "raw": {
+                    "record": record,
+                    "qualification_evidence": evidence,
+                    "qualified_environment_admission": package,
+                    "qualified_environment_admission_digest": package.get(
+                        "content_digest"
+                    ),
+                },
+                "semantic": {
+                    "fresh_live_reading": True,
+                    "profile_id": PROFILE_ID,
+                    "application_ready_free_bytes": record["reading"]["total_free"],
+                },
+            },
+        )
+        self.application_ready_record = record
+        self.application_ready_admission = admission
+        self.application_ready_artefact = {
+            "artefact_id": retained.artefact_id,
+            "content_digest": retained.content_digest,
+        }
+
+    def application_ready_baseline_free_bytes(self) -> int | None:
+        if self.application_ready_record is None:
+            return None
+        return int(self.application_ready_record["reading"]["total_free"])
 
     # ------------------------------------------------------------------
     # Prepare
@@ -345,36 +644,28 @@ class AeApplicationLifecycleAdapter:
                 path = _norm_dir(str(op.args["path"]))
                 if path != SESSION_PATH:
                     raise AdapterError(f"refusing prepare mkdir of unauthorised path {path}")
-                # MakeDir is not mkdir -p; only remove parent on cleanup if we created it.
-                parent_raw, _ = observe_filesystem_path(
-                    helpers["list_dir"],
-                    _SESSION_PARENT,
-                    expect_present=False,
-                    observer="ae.amiga_list",
-                )
-                parent_status = str(parent_raw.get("presence_status") or "")
-                if parent_status == "confirmed_absent":
-                    helpers["mkdir"](_SESSION_PARENT)
-                    self._created_session_parent = True
-                elif parent_status in {"present", "empty_listing_ambiguous"}:
-                    self._created_session_parent = False
-                else:
+                if path in self.owned_paths:
+                    raise AdapterError(f"refusing duplicate prepare of {path}")
+                # MakeDir is not mkdir -p. Own the parent only when observed absent
+                # then created here; never claim ownership of pre-existing parents.
+                self._acquire_workspace_parent(helpers)
+                self._acquire_workspace_leaf(helpers, path, authorised_op="mkdir")
+                try:
+                    helpers["put_bytes"](_SESSION_MARKER_BYTES, SESSION_MARKER)
+                except Exception as exc:  # noqa: BLE001
                     raise AdapterError(
-                        f"cannot verify parent path {_SESSION_PARENT} before mkdir "
-                        f"({parent_status}: {parent_raw.get('error', '')})"
-                    )
-                helpers["mkdir"](path.rstrip("/"))
-                helpers["put_bytes"](_SESSION_MARKER_BYTES, SESSION_MARKER)
-                self.paths.update({path, SESSION_MARKER})
-                self.owned_paths.update({path, SESSION_MARKER})
+                        f"workspace marker write failed after acquiring {path}: {exc}"
+                    ) from exc
+                self.paths.add(SESSION_MARKER)
+                self.owned_paths.add(SESSION_MARKER)
                 self.allocations[SESSION_MARKER] = len(_SESSION_MARKER_BYTES)
                 self.scratch_used_bytes += len(_SESSION_MARKER_BYTES)
-                self._acquire_dir(helpers, path, authorised_op="mkdir")
         return {
             "phase": "prepare",
             "paths": sorted(self.paths),
             "owned_paths": sorted(self.owned_paths),
             "free_bytes": self.free_bytes,
+            "workspace_parent": self._workspace_parent_summary(),
         }
 
     # ------------------------------------------------------------------
@@ -399,18 +690,22 @@ class AeApplicationLifecycleAdapter:
         launcher_path = Path(self.launcher_binary_path or DEFAULT_LAUNCHER)
         if not server_path.is_file() or not launcher_path.is_file():
             raise AdapterError("server or launcher binary missing under artifacts/")
+        if not self.expected_server_sha256 or not self.expected_launcher_sha256:
+            raise AdapterError(
+                "expected_server_sha256 and expected_launcher_sha256 are required; "
+                "deployed binaries cannot establish their own expected identity"
+            )
         max_bin = int(self.max_binary_bytes or max_scratch_bytes)
         server_bytes = bind_native_app(
             server_path,
             workload_id=self.server_workload_id,
-            expected_binary_sha256=self.expected_server_sha256 or _sha_of(server_path),
+            expected_binary_sha256=self.expected_server_sha256,
             max_binary_bytes=max_bin,
         )
         launcher_bytes = bind_native_app(
             launcher_path,
             workload_id=self.launcher_workload_id,
-            expected_binary_sha256=self.expected_launcher_sha256
-            or _sha_of(launcher_path),
+            expected_binary_sha256=self.expected_launcher_sha256,
             max_binary_bytes=max_bin,
         )
         staged = len(server_bytes) + len(launcher_bytes)
@@ -432,7 +727,6 @@ class AeApplicationLifecycleAdapter:
                         f"({state}) — isolation refusal (not session-owned)"
                     )
 
-            helpers["mkdir"](SERVER_DIR)
             self._acquire_dir(helpers, SERVER_DIR, authorised_op=LIFECYCLE_OP)
             helpers["put_bytes"](server_bytes, SERVER_AMIGA_PATH)
             self.paths.add(SERVER_AMIGA_PATH)
@@ -440,7 +734,6 @@ class AeApplicationLifecycleAdapter:
             self.allocations[SERVER_AMIGA_PATH] = len(server_bytes)
             self.scratch_used_bytes += len(server_bytes)
 
-            helpers["mkdir"](FIXTURE_DIR)
             self._acquire_dir(helpers, FIXTURE_DIR, authorised_op=LIFECYCLE_OP)
             helpers["put_bytes"](_MARKER_BYTES, MARKER_PATH)
             helpers["mkdir"](SUBDIR_PATH)
@@ -630,8 +923,13 @@ class AeApplicationLifecycleAdapter:
             if op.op.lower() != "rmdir":
                 raise CleanupError("ae lifecycle cleanup admits rmdir only")
             path = _norm_dir(str(op.args.get("path", "")))
-            if path != SESSION_PATH or path not in self.owned_paths:
+            if path != SESSION_PATH:
                 raise CleanupError(f"refusing cleanup of unowned path {path}")
+            if path not in self.owned_paths and self.owned_workspace_parent is None:
+                raise CleanupError(f"refusing cleanup of unowned path {path}")
+            # A prepare failure can leave only the parent acquired.  The sealed
+            # session cleanup operation still authorises release of that
+            # specifically tracked parent.
             authorised_session = True
 
         # Session-owned server still listening (failed run): orderly stop first.
@@ -641,30 +939,13 @@ class AeApplicationLifecycleAdapter:
         with self._helpers(screen=False) as helpers:
             # Owned AE trees (children first) — only paths this session acquired.
             for tree in (FIXTURE_DIR, SERVER_DIR):
-                if tree in self.owned_paths:
-                    self._delete_tree(helpers, tree)
+                if tree in self.owned_paths or tree in self._acquired_dirs:
+                    self._delete_owned_tree(helpers, tree)
             if authorised_session:
                 for target in (SESSION_MARKER, SESSION_PATH.rstrip("/")):
-                    try:
-                        helpers["delete"](target)
-                    except Exception:  # noqa: BLE001
-                        pass
-                if self._created_session_parent:
-                    try:
-                        entries = helpers["list_dir"](_SESSION_PARENT) or []
-                        remaining = [
-                            e
-                            for e in entries
-                            if (
-                                (e.get("name") if isinstance(e, dict) else str(e))
-                                not in {"", ".", ".."}
-                            )
-                        ]
-                        if not remaining:
-                            helpers["delete"](_SESSION_PARENT)
-                            self._created_session_parent = False
-                    except Exception:  # noqa: BLE001
-                        pass
+                    if target in self.owned_paths or _norm_dir(target) in self.owned_paths:
+                        self._delete_owned_path(helpers, target)
+                self._release_workspace_parent(helpers)
             # Prune ownership only for paths confirmed absent.
             for path in sorted(self.owned_paths):
                 state, _ = self._probe_path(helpers, path)
@@ -680,28 +961,62 @@ class AeApplicationLifecycleAdapter:
             "paths": sorted(self.paths),
             "owned_paths": sorted(self.owned_paths),
             "free_bytes": self.free_bytes,
+            "workspace_parent": self._workspace_parent_summary(),
         }
 
     def cleanup_safe(self) -> tuple[bool, str]:
         return True, "cleanup limited to session-owned AE paths"
 
-    def verify_cleanup(self, baseline: BaselineSnapshot) -> tuple[bool, list[str]]:
+    def verify_cleanup(
+        self,
+        baseline: BaselineSnapshot,
+        *,
+        reclaim_baseline_free_bytes: int | None = None,
+    ) -> tuple[bool, list[str]]:
         issues: list[str] = []
         if self._port_open(self.ae_listen_port):
             issues.append(f"AE port {self.ae_listen_port} still open")
+        if self.owned_paths:
+            issues.append(f"owned artefacts remain: {sorted(self.owned_paths)}")
+        if self.owned_workspace_parent is not None:
+            issues.append(
+                f"owned workspace parent remains: {self.owned_workspace_parent}"
+            )
+        if self.workspace_ownership_unestablished:
+            issues.append(
+                "workspace ownership unestablished after failed creation: "
+                f"{self.workspace_ownership_unestablished}"
+            )
         self._before_contact()
         with self._helpers(screen=False) as helpers:
             for path in sorted(set(self._acquired_dirs) | set(self.owned_paths)):
                 state, _ = self._probe_path(helpers, path)
                 if state != "absent":
                     issues.append(f"owned path not confirmed absent: {path} ({state})")
+            # Independently verify owned parent absence when this run created it.
+            created_parent = any(
+                e.get("path") == _SESSION_PARENT and e.get("outcome") == "created_owned"
+                for e in self.workspace_parent_events
+            )
+            if created_parent:
+                state, detail = self._probe_path(helpers, _SESSION_PARENT)
+                if state != "absent":
+                    issues.append(
+                        f"owned workspace parent {_SESSION_PARENT} not confirmed "
+                        f"absent ({state}: {detail})"
+                    )
         tolerance = self._clamp(self.lifecycle_max_tolerance)
-        delta = abs(self.free_bytes - baseline.free_bytes)
+        reclaim_baseline = (
+            int(reclaim_baseline_free_bytes)
+            if reclaim_baseline_free_bytes is not None
+            else baseline.free_bytes
+        )
+        delta = abs(self.free_bytes - reclaim_baseline)
         self.last_reclaim_delta_bytes = delta
         if delta > tolerance:
             issues.append(
                 f"free_bytes delta {delta} exceeds tolerance {tolerance} "
-                f"(final={self.free_bytes} baseline={baseline.free_bytes})"
+                f"(final={self.free_bytes} baseline={reclaim_baseline})"
             )
         return (not issues), issues
 
@@ -1050,32 +1365,172 @@ class AeApplicationLifecycleAdapter:
             notes="ApolloExplorer server lifecycle on disposable WinUAE",
         )
 
-    def _acquire_dir(
+    def _acquire_workspace_parent(self, helpers: dict[str, Any]) -> None:
+        if self.owned_workspace_parent is not None:
+            return
+        event: dict[str, Any] = {
+            "event": "acquire",
+            "path": _SESSION_PARENT,
+            "observed_at": _utc_now(),
+        }
+        self.workspace_parent_events.append(event)
+        try:
+            present = _directory_present(helpers["list_dir"], "RAM:", "atest")
+        except _OwnershipUnavailable as exc:
+            event["outcome"] = "refused_ownership_unavailable"
+            event["error"] = str(exc)
+            raise AdapterError(
+                f"refusing prepare before mutation: ownership of {_SESSION_PARENT} "
+                f"cannot be established ({exc})"
+            ) from exc
+        if present:
+            event["outcome"] = "pre_existing_not_owned"
+            return
+        try:
+            helpers["mkdir"](_SESSION_PARENT)
+        except Exception as exc:  # noqa: BLE001
+            event["outcome"] = "mkdir_failed_ownership_unestablished"
+            event["error"] = str(exc)
+            self.workspace_ownership_unestablished.append(_SESSION_PARENT)
+            raise AdapterError(
+                f"workspace parent {_SESSION_PARENT} creation failed; its presence "
+                f"and ownership are unestablished ({exc})"
+            ) from exc
+        event["outcome"] = "created_owned"
+        self.owned_workspace_parent = _SESSION_PARENT
+
+    def _acquire_workspace_leaf(
         self, helpers: dict[str, Any], path: str, *, authorised_op: str
     ) -> None:
-        """Retain observed presence of a freshly created owned dir; report it."""
-        state, err = self._probe_path(helpers, path)
-        if state == "absent":
-            raise AdapterError(f"owned path {path} not present after creation")
-        record = self.artefact_store.retain(
-            domain="filesystem",
-            payload={
-                "binding": self._binding_dict(VerificationStage.EXECUTE.value),
-                "raw": {
-                    "event": "acquisition",
-                    "path": path,
-                    "authorised_op": authorised_op,
-                    "observed_at": _utc_now(),
-                    "presence_status": "present" if state == "present" else state,
-                    "error": err,
-                },
-                "semantic": {"owned_paths": [path], "still_present": [path]},
-            },
+        leaf = path.rstrip("/")
+        event: dict[str, Any] = {
+            "event": "acquire",
+            "path": leaf,
+            "observed_at": _utc_now(),
+        }
+        self.workspace_leaf_events.append(event)
+        if self.owned_workspace_parent is not None:
+            event["absence_basis"] = "parent_created_by_run"
+        else:
+            try:
+                present = _nested_directory_present(helpers["list_dir"], leaf)
+            except _OwnershipUnavailable as exc:
+                event["outcome"] = "refused_ownership_unavailable"
+                event["error"] = str(exc)
+                raise AdapterError(
+                    f"refusing prepare before mutation: ownership of {leaf} "
+                    f"cannot be established ({exc})"
+                ) from exc
+            if present:
+                event["outcome"] = "refused_pre_existing"
+                raise AdapterError(
+                    f"refusing prepare: {leaf} already exists and is not owned by this run"
+                )
+            event["absence_basis"] = "observed_absent"
+        try:
+            helpers["mkdir"](leaf)
+        except Exception as exc:  # noqa: BLE001
+            event["outcome"] = "mkdir_failed_ownership_unestablished"
+            event["error"] = str(exc)
+            self.workspace_ownership_unestablished.append(leaf)
+            raise AdapterError(
+                f"workspace {leaf} creation failed; its presence and ownership "
+                f"are unestablished ({exc})"
+            ) from exc
+        event["outcome"] = "created_owned"
+        self.paths.add(path)
+        self.owned_paths.add(path)
+        self._retain_acquisition(
+            path,
+            authorised_op=authorised_op,
+            presence_status="present",
+            error="",
+            absence_basis=str(event.get("absence_basis") or "created_owned"),
         )
+
+    def _release_workspace_parent(self, helpers: dict[str, Any]) -> None:
+        parent = self.owned_workspace_parent
+        if parent is None:
+            return
+        event: dict[str, Any] = {
+            "event": "release",
+            "path": parent,
+            "observed_at": _utc_now(),
+        }
+        try:
+            entries = list(helpers["list_dir"](parent) or [])
+        except Exception as exc:  # noqa: BLE001
+            event["outcome"] = "retained_listing_failed"
+            event["error"] = str(exc)
+            self.workspace_parent_events.append(event)
+            return
+        remaining = [
+            str(e.get("name") if isinstance(e, dict) else e)
+            for e in entries
+            if str(e.get("name") if isinstance(e, dict) else e) not in {"", ".", ".."}
+        ]
+        if remaining:
+            event["outcome"] = "retained_not_empty"
+            event["entries"] = sorted(remaining)
+            self.workspace_parent_events.append(event)
+            return
+        try:
+            helpers["delete"](parent)
+        except Exception as exc:  # noqa: BLE001
+            event["outcome"] = "delete_failed"
+            event["error"] = str(exc)
+            self.workspace_parent_events.append(event)
+            return
+        self.owned_workspace_parent = None
+        event["outcome"] = "removed"
+        self.workspace_parent_events.append(event)
+
+    def _workspace_parent_summary(self) -> dict[str, Any]:
+        return {
+            "path": _SESSION_PARENT,
+            "owned": self.owned_workspace_parent is not None,
+            "events": [dict(e) for e in self.workspace_parent_events],
+            "leaf_events": [dict(e) for e in self.workspace_leaf_events],
+            "ownership_unestablished": list(self.workspace_ownership_unestablished),
+        }
+
+    def _retain_acquisition(
+        self,
+        path: str,
+        *,
+        authorised_op: str,
+        presence_status: str,
+        error: str,
+        absence_basis: str,
+    ) -> None:
+        # Track ownership before durable retention so a later retain failure
+        # cannot leave an untracked created path behind.
         self.paths.add(path)
         self.owned_paths.add(path)
         if path not in self._acquired_dirs:
             self._acquired_dirs.append(path)
+        try:
+            record = self.artefact_store.retain(
+                domain="filesystem",
+                payload={
+                    "binding": self._binding_dict(VerificationStage.EXECUTE.value),
+                    "raw": {
+                        "event": "acquisition",
+                        "path": path,
+                        "authorised_op": authorised_op,
+                        "observed_at": _utc_now(),
+                        "presence_status": presence_status,
+                        "error": error,
+                        "absence_basis": absence_basis,
+                    },
+                    "semantic": {"owned_paths": [path], "still_present": [path]},
+                },
+            )
+        except Exception as exc:  # noqa: BLE001
+            raise AdapterError(
+                f"durable acquisition retention failed for {path} after ownership "
+                f"was established; cleanup must still release it ({exc})"
+            ) from exc
         self.pending_acquisitions.append(
             VerifiedAcquisition(
                 path=path,
@@ -1084,6 +1539,101 @@ class AeApplicationLifecycleAdapter:
                 authorised_op=authorised_op,
             )
         )
+
+    def _acquire_dir(
+        self, helpers: dict[str, Any], path: str, *, authorised_op: str
+    ) -> None:
+        """Own a directory only after confirmed pre-create absence and mkdir."""
+        try:
+            present = _nested_directory_present(helpers["list_dir"], path)
+        except _OwnershipUnavailable as exc:
+            raise AdapterError(
+                f"refusing acquisition of {path}: ownership cannot be established "
+                f"({exc})"
+            ) from exc
+        if present:
+            raise AdapterError(
+                f"refusing acquisition of pre-existing unowned path {path}"
+            )
+        try:
+            helpers["mkdir"](path.rstrip("/"))
+        except Exception as exc:  # noqa: BLE001
+            self.workspace_ownership_unestablished.append(path)
+            raise AdapterError(
+                f"creation of {path} failed; ownership unestablished ({exc})"
+            ) from exc
+        self._retain_acquisition(
+            path,
+            authorised_op=authorised_op,
+            presence_status="present",
+            error="",
+            absence_basis="observed_absent_then_created",
+        )
+
+    def _delete_owned_path(self, helpers: dict[str, Any], path: str) -> None:
+        """Delete one owned path; failures remain for verify_cleanup."""
+        normalised = path.rstrip("/")
+        if (
+            normalised not in {p.rstrip("/") for p in self.owned_paths}
+            and _norm_dir(path) not in self.owned_paths
+            and path not in self.owned_paths
+        ):
+            raise CleanupError(f"refusing delete of unowned path {path}")
+        try:
+            helpers["delete"](normalised)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _delete_owned_tree(self, helpers: dict[str, Any], path: str) -> None:
+        """Delete only the fixed children created by this workload."""
+        if path not in self.owned_paths and path not in self._acquired_dirs:
+            raise CleanupError(f"refusing tree delete of unowned path {path}")
+        allowed = {
+            SERVER_DIR.rstrip("/"): {"ApolloExplorerSrv": "file"},
+            str(FIXTURE_DIR).rstrip("/"): {
+                "marker.txt": "file",
+                "subdir": "empty_dir",
+            },
+        }.get(path.rstrip("/"))
+        if allowed is None:
+            raise CleanupError(f"no fixed cleanup manifest for owned tree {path}")
+        try:
+            entries = list(helpers["list_dir"](path) or [])
+        except Exception:  # noqa: BLE001
+            return
+        names = {
+            str(ent.get("name"))
+            for ent in entries
+            if isinstance(ent, dict) and ent.get("name") not in {"", ".", "..", None}
+        }
+        # An unexpected child has no acquisition record.  Preserve the whole
+        # tree so verification fails rather than recursively deleting it.
+        if names - set(allowed):
+            return
+        for ent in entries:
+            name = ent.get("name") if isinstance(ent, dict) else None
+            if not name or name in {".", ".."}:
+                continue
+            child = path.rstrip("/") + "/" + name
+            if allowed[name] == "empty_dir":
+                try:
+                    nested = list(helpers["list_dir"](child) or [])
+                except Exception:  # noqa: BLE001
+                    return
+                if any(
+                    isinstance(item, dict)
+                    and item.get("name") not in {"", ".", "..", None}
+                    for item in nested
+                ):
+                    return
+            try:
+                helpers["delete"](child)
+            except Exception:  # noqa: BLE001
+                return
+        try:
+            helpers["delete"](path.rstrip("/"))
+        except Exception:  # noqa: BLE001
+            return
 
     # ------------------------------------------------------------------
     # Protocol-adjacent helpers
@@ -1441,40 +1991,78 @@ class AeApplicationLifecycleAdapter:
 
 
 def _factory(options: Mapping[str, Any]) -> AeApplicationLifecycleAdapter:
-    from atestframework.secrets import resolve_path_option
+    from atestframework.adapt.application_ready_baseline import (
+        validate_qualified_environment_admission,
+    )
+    from atestframework.secrets import resolve_path_option, resolve_secret_ref
 
     opts = dict(options)
-    key = resolve_path_option(opts, "key_path").read_text(encoding="utf-8").strip()
-    amigent_src = resolve_path_option(opts, "amigent_src") if opts.get("amigent_src") else None
+    bound_reg = opts.get("_bound_registration") or opts.get("registration")
+    if not isinstance(bound_reg, DisposableTargetRegistration):
+        raise TargetConfigError(
+            "ae_application_lifecycle requires internal _bound_registration"
+        )
+    if not bound_reg.key_path:
+        raise TargetConfigError("bound registration has no key_path")
+    key = resolve_secret_ref({"key_path": bound_reg.key_path})
+    amigent_src = resolve_path_option(opts, "amigent_src")
+    if not (amigent_src / "amigent" / "__init__.py").is_file():
+        raise TargetConfigError(
+            "adapter_options.amigent_src must contain amigent/__init__.py"
+        )
 
     def opt_path(name: str) -> Path | None:
         return resolve_path_option(opts, name) if opts.get(name) else None
 
-    def opt_str(name: str) -> str | None:
-        return str(opts.get(name) or "").strip() or None
+    def required_sha(name: str) -> str:
+        value = str(opts.get(name) or "").strip().lower()
+        if len(value) != 64 or any(ch not in "0123456789abcdef" for ch in value):
+            raise TargetConfigError(f"adapter_options.{name} must be a SHA-256 digest")
+        return value
+
+    qualified_admission = None
+    if opts.get("qualified_environment_admission_path"):
+        qualified_path = resolve_path_option(
+            opts, "qualified_environment_admission_path"
+        )
+        if not qualified_path.is_file():
+            raise TargetConfigError(
+                "adapter_options.qualified_environment_admission_path is not a file"
+            )
+        try:
+            qualified_admission = validate_qualified_environment_admission(
+                json.loads(qualified_path.read_text(encoding="utf-8")),
+                profile_id=PROFILE_ID,
+            )
+        except Exception as exc:  # noqa: BLE001
+            raise TargetConfigError(
+                f"qualified environment admission refused: {exc}"
+            ) from exc
 
     return AeApplicationLifecycleAdapter(
-        host=str(opts.get("host", "127.0.0.1")),
-        port=int(opts.get("port", 16801)),
-        roster=str(opts.get("roster", "127.0.0.1")),
+        host=bound_reg.endpoint_host,
+        port=bound_reg.endpoint_port,
+        roster=bound_reg.endpoint_host,
         key=key,
         amigent_src=amigent_src,
-        environment=str(opts.get("environment", "workbench")),
+        environment=bound_reg.environment,
         objective_authorised=bool(opts.get("objective_authorised", False)),
         require_tls=bool(opts.get("require_tls", False)),
-        expected_machine_id=str(opts.get("expected_machine_id", DISPOSABLE_MACHINE_ID)),
+        expected_machine_id=bound_reg.machine_id,
+        registration=bound_reg,
         launcher_binary_path=opt_path("launcher_binary_path"),
         server_binary_path=opt_path("server_binary_path"),
-        expected_launcher_sha256=opt_str("expected_launcher_sha256"),
-        expected_server_sha256=opt_str("expected_server_sha256"),
+        expected_launcher_sha256=required_sha("expected_launcher_sha256"),
+        expected_server_sha256=required_sha("expected_server_sha256"),
         max_binary_bytes=(
             int(opts["max_binary_bytes"])
             if opts.get("max_binary_bytes") is not None
             else None
         ),
         durable_artefact_root=(
-            opt_path("durable_artefact_root") or DEFAULT_ARTEFACT_ROOT
+            Path(bound_reg.authoritative_disposition_dir) / "artefacts"
         ),
+        qualified_environment_admission=qualified_admission,
     )
 
 

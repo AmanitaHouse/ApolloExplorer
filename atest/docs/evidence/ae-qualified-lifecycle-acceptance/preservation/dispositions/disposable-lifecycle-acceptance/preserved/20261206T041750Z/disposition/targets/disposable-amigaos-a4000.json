@@ -1,0 +1,12 @@
+{
+  "target_id": "disposable-amigaos-a4000",
+  "disposition": "TAINTED",
+  "reason": "live disposable recovery measurement under APOLLOEXPLORER_DISPOSABLE_LIFECYCLE_ADOPTION; historic e0186352-c5d0-41d6-8fac-dd9729bf9ca2 retained",
+  "recovery_verified": true,
+  "operator_confirmed": false,
+  "recovery_evidence_path": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\disposable-lifecycle-acceptance\\disposition\\recovery\\disposable-amigaos-a4000-392109fe.json",
+  "incomplete_run_ids": [
+    "e0186352-c5d0-41d6-8fac-dd9729bf9ca2"
+  ],
+  "updated_at": "2026-12-06T04:08:39.064136+00:00"
+}

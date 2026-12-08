@@ -1,0 +1,18 @@
+{
+  "local": {
+    "v0.1.0rc1": {
+      "tag_object": "a2c483e91179c1c5607aca70dd207100da0602d1",
+      "peeled_commit": "43efdd771319486e8be4b70942690a7b6ae0a4ec"
+    },
+    "v0.1.0rc2": {
+      "tag_object": "6c5259a9dea78f79c8f8662897d945ea7f602ea8",
+      "peeled_commit": "468cf49deda5b11bc592c0d3a2207b1332f1b11c"
+    }
+  },
+  "remote": {
+    "refs/tags/v0.1.0rc1": "a2c483e91179c1c5607aca70dd207100da0602d1",
+    "refs/tags/v0.1.0rc1^{}": "43efdd771319486e8be4b70942690a7b6ae0a4ec",
+    "refs/tags/v0.1.0rc2": "6c5259a9dea78f79c8f8662897d945ea7f602ea8",
+    "refs/tags/v0.1.0rc2^{}": "468cf49deda5b11bc592c0d3a2207b1332f1b11c"
+  }
+}

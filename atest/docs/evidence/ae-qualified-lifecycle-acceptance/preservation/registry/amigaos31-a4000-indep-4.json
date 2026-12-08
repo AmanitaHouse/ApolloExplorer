@@ -1,0 +1,89 @@
+{
+  "machine_id": "amigaos31-a4000-indep-4",
+  "emulator_kind": "winuae",
+  "emulator_exe": "D:\\Program Files\\WinUAE\\winuae64.exe",
+  "emulator_sha256": "f3e55700fd811cd543fdfebf6c3221cfaa3d385828f110c6d3eb534c64503123",
+  "config_path": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-indep-4\\amigaos31-a4000-indep-4.uae",
+  "config_sha256": "9885603018b65fe584221ae4bafb506d2eb3440502daac29ef34e8563bfdd589",
+  "endpoint_host": "127.0.0.1",
+  "endpoint_port": 16805,
+  "authoritative_disposition_dir": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-indep-4\\disposition",
+  "writable_storage": [
+    {
+      "role": "system_volume_dh0",
+      "kind": "directory",
+      "path": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-indep-4\\DH0"
+    },
+    {
+      "role": "work_volume_dh1",
+      "kind": "directory",
+      "path": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-indep-4\\DH1"
+    }
+  ],
+  "readonly_storage": [
+    {
+      "role": "kickstart_rom_31_a4000",
+      "path": "D:\\Development\\per\\amiga\\amiga-os-310-a4000.rom",
+      "sha256": "71236ed62c85394a3ad7d0d8d65405bac7a10083e06ba6b82120dacc7a00fe9a"
+    }
+  ],
+  "provenance": {
+    "source_kind": "clean_commodore_amigaos31_host_tree",
+    "source_description": "Provisioned from read-only Commodore AmigaOS 3.1 (Kickstart 40.68 / Workbench 40.42, Cloanto Classic Support Startup-Sequence 40.5) host tree with workstation developer customisations excluded, dedicated amigentd binary and fresh per-target key; not cloned from held target.",
+    "base_os_reference": "Commodore AmigaOS 3.1 (Kickstart 40.68 A4000 / Workbench 40.42)",
+    "provisioned_at": "2026-12-06T12:26:16Z",
+    "daemon_sha256": "6d5f6d0e9e91b37eeb75c1d5fd379781826e587d82bd93fbf414656bd5d8466a",
+    "source_paths": [
+      "D:\\Development\\per\\amiga\\A4000Test\\DH0",
+      "D:\\Development\\per\\amiga\\amiga-os-310-a4000.rom",
+      "D:\\Development\\per\\amigent\\src\\amigent\\amiga\\bin\\amigentd",
+      "D:\\Program Files\\WinUAE\\winuae64.exe"
+    ],
+    "cloned_from_held_target": false,
+    "notes": [
+      "copied_files=363",
+      "excluded_dev_files=['S/UserStartup', 'S/sasc', 'WBStartup/StormScreenManager', 'WBStartup/StormScreenManager.info']",
+      "base_avail_sha256=8989be3d11118c5a028bdd9179dac4f2e7ebf3ef692a4632b1c9b37fff5c1ccd",
+      "base_version_sha256=3d9492e2bc4241ecfb3009fa362442766a96c624ff8be27c437558e6290f00c7"
+    ]
+  },
+  "permitted_capabilities": [
+    "lifecycle.application",
+    "obs.amiga_dos_command",
+    "sim.baseline",
+    "sim.cleanup",
+    "sim.filesystem"
+  ],
+  "permitted_adapters": [
+    "disposable_lifecycle",
+    "confined_echo_shell"
+  ],
+  "objective_grants": [
+    {
+      "objective_id": "INDEPENDENT_DISPOSABLE_TARGET_ADMISSION",
+      "authorised_under": "ADR-0012",
+      "permitted_capabilities": [
+        "lifecycle.application",
+        "obs.amiga_dos_command",
+        "sim.baseline",
+        "sim.cleanup",
+        "sim.filesystem"
+      ],
+      "allowed_commands": [
+        "C:Echo ATEST_ORACLE_OK",
+        "C:Avail"
+      ],
+      "permitted_prepare_ops": [
+        "mkdir"
+      ],
+      "permitted_cleanup_ops": [
+        "rmdir"
+      ],
+      "max_reclaim_tolerance_bytes": 64,
+      "active": true
+    }
+  ],
+  "key_path": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-indep-4\\host-amigent.key",
+  "environment": "workbench",
+  "registered_at": "2026-12-06T12:26:16Z"
+}

@@ -1,0 +1,17 @@
+{
+  "name": "prepare",
+  "stage": 4,
+  "payload": {
+    "phase": "prepare",
+    "paths": [
+      "RAM:atest/ae-lifecycle/",
+      "RAM:atest/ae-lifecycle/owned-marker"
+    ],
+    "owned_paths": [
+      "RAM:atest/ae-lifecycle/",
+      "RAM:atest/ae-lifecycle/owned-marker"
+    ],
+    "free_bytes": 9555040
+  },
+  "note": ""
+}

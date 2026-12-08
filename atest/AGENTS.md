@@ -8,16 +8,17 @@ Applies to everything under `atest/`, in addition to the repository root
 Test-owned emulators must never be left running after testing. This is
 enforced by the harness, not by agent recollection:
 
-- Run disposable WinUAE adoption only through
-  `tools/run_ae_lifecycle_adoption.py`, which launches WinUAE itself as an
-  ATestFramework `ManagedSession` from the pinned installed package. Do not
-  start WinUAE by hand, with `Start-Process` or with ad hoc scripts, and do
-  not run the adoption against an emulator that the harness did not launch.
+- Run the current qualified objective only through
+  `tools/run_ae_qualified_lifecycle.py`, which delegates launch to the pinned
+  installed framework's `session.cli run` / `ManagedSession`. The historical
+  `tools/run_ae_lifecycle_adoption.py` remains forensic evidence for its
+  closed objective, not an alternative execution path. Do not start WinUAE by
+  hand, with `Start-Process` or with ad hoc scripts.
 - The harness tears WinUAE down on success, failure, timeout, exception and
   cancellation; if the harness process dies, the operating system kills the
   emulator, and the next session start reaps any orphaned record.
 - A run is reported complete only after WinUAE process termination and
-  release of the session-owned endpoint (`127.0.0.1:16801`) are verified.
+  release of the independently registered session endpoint are verified.
   Unverified teardown is a failure, never a pass.
 - Unrelated emulator instances are never terminated: an occupied endpoint
   causes refusal. Never use name-based kills (`Get-Process winuae |

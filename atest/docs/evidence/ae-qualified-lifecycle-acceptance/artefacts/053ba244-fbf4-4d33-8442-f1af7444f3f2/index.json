@@ -1,0 +1,59 @@
+{
+  "artefacts": [
+    {
+      "artefact_id": "art-baseline_observation-0b0b60f75f507500",
+      "captured_seq": 1,
+      "content_digest": "a21e7adad3fd058ea7969d890336bff08e7e89b3656b33e5ce9113675b7920c6",
+      "domain": "baseline_observation"
+    },
+    {
+      "artefact_id": "art-reclamation_diagnostic-8b8dbf06dd3782de",
+      "captured_seq": 2,
+      "content_digest": "9aad3037bf0eaf1445e1a890d435fb952a525ef4cc206e23197d0b0e79ac6ff6",
+      "domain": "reclamation_diagnostic"
+    },
+    {
+      "artefact_id": "art-reclamation_diagnostic-3e3ec3f811defd81",
+      "captured_seq": 3,
+      "content_digest": "c53704685356a3a43bb47256427e878af3452e803064a5655ca9dc27662fbb2e",
+      "domain": "reclamation_diagnostic"
+    },
+    {
+      "artefact_id": "art-reclamation_diagnostic-aab6aa4114dc9eb1",
+      "captured_seq": 4,
+      "content_digest": "14e11371b8afd90f53d452187fb1073d6c4d1d62fb4ea28bf68e262adcfd9e12",
+      "domain": "reclamation_diagnostic"
+    },
+    {
+      "artefact_id": "art-reclamation_diagnostic-f72e69fbb2665668",
+      "captured_seq": 5,
+      "content_digest": "7bb388ddbf037b639ab512f840ac58d4462f6a96d138d60156d0a58be2b6de1f",
+      "domain": "reclamation_diagnostic"
+    },
+    {
+      "artefact_id": "art-reclamation_diagnostic-105de1335b6965f9",
+      "captured_seq": 6,
+      "content_digest": "ddda3606af9a9cc305c1ca84c3f8fae3c4093e83af947042104dad6cb1816d7b",
+      "domain": "reclamation_diagnostic"
+    },
+    {
+      "artefact_id": "art-reclamation_diagnostic-6e656fa866318604",
+      "captured_seq": 7,
+      "content_digest": "5f9fc7403ec5f5d466d7ed9dc039ba0dd3ff75c06397e169bef2866e7f15e50c",
+      "domain": "reclamation_diagnostic"
+    },
+    {
+      "artefact_id": "art-reclamation_diagnostic-a5270e5373e7bb75",
+      "captured_seq": 8,
+      "content_digest": "b1f69a70d7fde9f20be610eccba7c2483ea88197db91be5886f7cb8470a47843",
+      "domain": "reclamation_diagnostic"
+    },
+    {
+      "artefact_id": "art-reclamation_diagnostic-5f160692423234e1",
+      "captured_seq": 9,
+      "content_digest": "2dbfd9cad078ac480966da43974732334000a37f66b6f02db1974520ecf47b34",
+      "domain": "reclamation_diagnostic"
+    }
+  ],
+  "current_seq": 9
+}

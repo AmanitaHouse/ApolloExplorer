@@ -1,0 +1,67 @@
+{
+  "session_id": "disposable-amigaos31-a4000-ae-1-58d2e14aa478",
+  "name": "disposable-amigaos31-a4000-ae-1",
+  "state": "terminated_verified",
+  "argv": [
+    "D:\\Program Files\\WinUAE\\winuae64.exe",
+    "-f",
+    "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\amigaos31-a4000-ae-1.uae"
+  ],
+  "endpoint": {
+    "host": "127.0.0.1",
+    "port": 16815
+  },
+  "harness": {
+    "pid": 41680,
+    "creation_token": "win:134411660088416978",
+    "image": "C:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\\python3.13.exe"
+  },
+  "identity_image_needle": "winuae",
+  "process_group": false,
+  "metadata": {
+    "machine_id": "amigaos31-a4000-ae-1",
+    "emulator_kind": "winuae",
+    "emulator_exe": "D:\\Program Files\\WinUAE\\winuae64.exe",
+    "emulator_sha256": "f3e55700fd811cd543fdfebf6c3221cfaa3d385828f110c6d3eb534c64503123",
+    "config_path": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\amigaos31-a4000-ae-1.uae",
+    "config_sha256": "df74650c94289ba7929b5b29375aa60965b19b2bbd694d5f5df8ce4b9cad253c",
+    "objective_id": "APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE",
+    "registry_dir": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\target-registry",
+    "authoritative_disposition_dir": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition"
+  },
+  "started_at": "2026-12-08T01:13:30.435445+00:00",
+  "updated_at": "2026-12-08T01:18:13.614155+00:00",
+  "process": {
+    "pid": 55444,
+    "creation_token": "win:134411660104447947",
+    "image": "D:\\Program Files\\WinUAE\\winuae64.exe"
+  },
+  "kill_on_harness_exit": "windows_job_kill_on_close",
+  "ready_at": "2026-12-08T01:13:43.489417+00:00",
+  "teardown_reason": "completed",
+  "teardown": {
+    "session_id": "disposable-amigaos31-a4000-ae-1-58d2e14aa478",
+    "reason": "completed",
+    "verified": true,
+    "pid": 55444,
+    "graceful_method": "window_close",
+    "graceful_result": "wm_close_posted",
+    "forced": false,
+    "force_result": "",
+    "exit_code": 0,
+    "process_gone": true,
+    "descendants_gone": true,
+    "endpoint": {
+      "host": "127.0.0.1",
+      "port": 16815
+    },
+    "endpoint_released": true,
+    "endpoint_listeners_after": [],
+    "errors": [],
+    "record_persisted": true,
+    "record_errors": [],
+    "started_at": "2026-12-08T01:18:12.684700+00:00",
+    "finished_at": "2026-12-08T01:18:13.614098+00:00"
+  },
+  "ended_at": "2026-12-08T01:18:13.614148+00:00"
+}

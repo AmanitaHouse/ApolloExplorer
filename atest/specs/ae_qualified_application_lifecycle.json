@@ -1,0 +1,63 @@
+{
+  "id": "apolloexplorer.qualified.application_lifecycle",
+  "description": "ApolloExplorerSrv startup, protocol DIR oracle, orderly PMT_CLOSING shutdown, target health, filesystem cleanup and reclaim against the sealed application-ready baseline.",
+  "environment": "workbench",
+  "required_capabilities": [
+    "lifecycle.application",
+    "sim.baseline",
+    "sim.cleanup",
+    "sim.filesystem"
+  ],
+  "resources": {
+    "min_free_bytes": 1048576,
+    "max_scratch_bytes": 1048576
+  },
+  "safety": {
+    "write_scope": "ram_volatile",
+    "allow_unclassified_writes": false
+  },
+  "prepare": [
+    {
+      "op": "mkdir",
+      "path": "RAM:atest/ae-lifecycle/"
+    }
+  ],
+  "execute": [
+    {
+      "op": "observe_application_lifecycle"
+    }
+  ],
+  "assertions": [
+    {
+      "kind": "output_equals",
+      "value": "AE_DIR=marker.txt,subdir"
+    },
+    {
+      "kind": "return_code_equals",
+      "value": 0
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "stdout"
+    },
+    {
+      "kind": "application_lifecycle"
+    },
+    {
+      "kind": "baseline"
+    }
+  ],
+  "cleanup": [
+    {
+      "op": "rmdir",
+      "path": "RAM:atest/ae-lifecycle/"
+    }
+  ],
+  "cleanup_verify": [
+    {
+      "kind": "path_absent",
+      "path": "RAM:atest/ae-lifecycle/"
+    }
+  ]
+}

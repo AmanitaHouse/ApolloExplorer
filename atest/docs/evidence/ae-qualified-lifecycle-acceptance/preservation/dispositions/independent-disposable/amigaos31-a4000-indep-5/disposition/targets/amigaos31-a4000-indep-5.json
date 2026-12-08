@@ -1,0 +1,12 @@
+{
+  "target_id": "amigaos31-a4000-indep-5",
+  "disposition": "TAINTED",
+  "reason": "application lifecycle evidence failed: free memory not restored to baseline (baseline=9556400, final=9554920)",
+  "recovery_verified": false,
+  "operator_confirmed": false,
+  "recovery_evidence_path": "",
+  "incomplete_run_ids": [],
+  "recovery_requirements": [],
+  "taint_run_id": "3134c1b5-f02f-4e1f-94c0-1ecff770e535",
+  "updated_at": "2026-12-06T12:35:36.917077+00:00"
+}
