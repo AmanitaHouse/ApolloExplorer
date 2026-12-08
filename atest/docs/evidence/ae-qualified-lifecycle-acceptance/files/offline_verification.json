@@ -1,6 +1,6 @@
 {
-  "recorded_at": "2026-12-08T02:14:12Z",
-  "checkout_revision": "426806e673478c3c56e172c63bb7d7061aad0d2a",
+  "recorded_at": "2026-12-08T02:16:27Z",
+  "checkout_revision": "b52b05cc36b3812401df3fcf762916b9e94110af",
   "interpreter": "D:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Scripts\\python.exe",
   "python_version": "3.13.14",
   "atestframework_module": "D:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Lib\\site-packages\\atestframework\\__init__.py",
@@ -14,17 +14,18 @@
   },
   "command": "python -m pytest tests/test_qualified_lifecycle.py tests/unit/test_consumer_adoption_contracts.py -q",
   "collected": [
-    "32 tests collected in 0.29s"
+    "33 tests collected in 0.20s"
   ],
   "result": [
-    "FAILED tests/test_qualified_lifecycle.py::test_durable_application_evidence_contract",
-    "1 failed, 31 passed in 5.31s"
+    ".................................                                        [100%]",
+    "33 passed in 5.22s"
   ],
-  "exit_code": 1,
+  "exit_code": 0,
   "stricter_retained_reassessment_verdict": "REJECTED",
+  "stricter_retained_reassessment_problem_count": 3,
   "stricter_retained_reassessment_delta_bytes": 176,
   "git_status_porcelain": [
-    "M atest/qualified_acceptance.py",
+    "M atest/docs/evidence/ae-qualified-lifecycle-acceptance/MANIFEST.json",
     "?? Amiga/ApolloExplorerSrv",
     "?? artifacts/",
     "?? atest/evidence/review/COMMIT_MSG.txt"
