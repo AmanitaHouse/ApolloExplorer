@@ -1,0 +1,341 @@
+{
+  "adapter": "AeApplicationLifecycleAdapter controlled subclass",
+  "assessment": {
+    "evidence_problems": [],
+    "exit_code": 2,
+    "reclaim_delta_bytes": 176,
+    "reclaim_within_tolerance": false,
+    "schema": "apolloexplorer.qualified_lifecycle_acceptance.v1",
+    "scope": "qualified_environment",
+    "teardown_verified": true,
+    "verdict": "DEFECT_DETECTION_DEMONSTRATED"
+  },
+  "disposition": {
+    "contact_admitted": false,
+    "contact_reason": "target offline-ae-qualified-machine blocked by authoritative disposition TAINTED: application lifecycle evidence failed: free memory not restored to baseline (baseline=9000000, final=8999824)",
+    "record_reason": "record verified (TAINTED)",
+    "record_verified": true,
+    "taint_run_id": "467c58af-a086-4ae8-99a0-8a5693494297",
+    "value": "TAINTED"
+  },
+  "inspection": {
+    "facts": {
+      "application_ready_admission": {
+        "application_run_id": "467c58af-a086-4ae8-99a0-8a5693494297",
+        "artefact": {
+          "artefact_id": "art-application_ready_baseline-afbfe7073210d0d0",
+          "content_digest": "2a6dc5810786e5cb97e9192e5478c56fb687ebc2573a1b1ddb42faf1fcf0e66e"
+        },
+        "live_baseline_admission": {
+          "free_bytes": 9000000,
+          "markers": {
+            "live_baseline_artefact_id": "art-baseline_observation-8d45a773f0ab0c7e",
+            "live_baseline_content_digest": "3899d847827c397fa1a8907c047ee4d9a5e9ba69ed9c1c37241680ebc32c04b8",
+            "live_baseline_observed_at_utc": "2026-12-08T04:22:35Z",
+            "live_baseline_observer": "sysinfo.total_free",
+            "live_baseline_provenance_source": "registered_disposable_current_run",
+            "live_baseline_provenance_tier": "observed",
+            "live_baseline_run_id": "467c58af-a086-4ae8-99a0-8a5693494297",
+            "live_baseline_session_id": "offline-ae-qualified-session",
+            "live_baseline_target_id": "offline-ae-qualified-machine",
+            "live_current_run_observation": true
+          },
+          "objective_id": "APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION_OFFLINE",
+          "run_id": "467c58af-a086-4ae8-99a0-8a5693494297",
+          "schema": "atestframework.live_baseline_admission.v1",
+          "session_id": "offline-ae-qualified-session",
+          "target_id": "offline-ae-qualified-machine"
+        },
+        "qualified_environment_admission": {
+          "cold_baseline": {
+            "chip_free": 3000000,
+            "fast_free": 6000000,
+            "total_free": 9000000
+          },
+          "cold_baseline_provenance": {
+            "free_bytes": 9000000,
+            "markers": {
+              "live_baseline_artefact_id": "offline-qualification-baseline",
+              "live_baseline_content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "live_baseline_observed_at_utc": "2026-12-08T00:00:00Z",
+              "live_baseline_observer": "sysinfo.total_free",
+              "live_baseline_provenance_source": "registered_disposable_current_run",
+              "live_baseline_provenance_tier": "observed",
+              "live_baseline_run_id": "offline-ae-qualification",
+              "live_baseline_session_id": "offline-ae-qualified-session",
+              "live_baseline_target_id": "offline-ae-qualified-machine",
+              "live_current_run_observation": true
+            },
+            "objective_id": "APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION_OFFLINE",
+            "run_id": "offline-ae-qualification",
+            "schema": "atestframework.live_baseline_admission.v1",
+            "session_id": "offline-ae-qualified-session",
+            "target_id": "offline-ae-qualified-machine"
+          },
+          "content_digest": "d1795cd5738f99ec8cb054b69fff997bd9f13610d5ddf1a36ee76514a2483e4e",
+          "profile_id": "amigaos31-a4000-disposable-workbench-newshell-avail",
+          "qualification_evidence": {
+            "boot_id": "offline-ae-qualified-session",
+            "content_digest": "7668ce7d14b5e2f9bdbc7610313a0b01e16fe1f3aeceb49e80a28438d50882bf",
+            "evidence_id": "offline-ae-qualification:qualification",
+            "framework_resources": {
+              "verdict": "ACCEPT"
+            },
+            "initialisation": {
+              "verdict": "ACCEPT"
+            },
+            "invalidated": false,
+            "objective_id": "APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION_OFFLINE",
+            "operating_system": "AmigaOS 3.1",
+            "profile_id": "amigaos31-a4000-disposable-workbench-newshell-avail",
+            "qualification": {
+              "verdict": "ACCEPT"
+            },
+            "route_id": "workbench-execute-command-newshell-avail-endshell",
+            "run_id": "offline-ae-qualification",
+            "schema": "atestframework.qualification_evidence.v1",
+            "session_id": "offline-ae-qualified-session",
+            "target_id": "offline-ae-qualified-machine"
+          },
+          "schema": "atestframework.qualified_environment_admission.v1"
+        },
+        "record": {
+          "boot_id": "offline-ae-qualified-session",
+          "cold_baseline": {
+            "chip_free": 3000000,
+            "fast_free": 6000000,
+            "total_free": 9000000
+          },
+          "content_digest": "8bb14196a8b8dc0cad1019e46c141cc5ddd6c091da9bfd32e9f7c25f45fa8d96",
+          "established_once": true,
+          "invalidated": false,
+          "objective_id": "APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION_OFFLINE",
+          "observation_source": "fresh_live_reading",
+          "observed_at": "2026-12-08T04:22:35Z",
+          "operating_system": "AmigaOS 3.1",
+          "profile_id": "amigaos31-a4000-disposable-workbench-newshell-avail",
+          "qualification_evidence_digest": "7668ce7d14b5e2f9bdbc7610313a0b01e16fe1f3aeceb49e80a28438d50882bf",
+          "qualification_evidence_id": "offline-ae-qualification:qualification",
+          "reading": {
+            "chip_free": 3000000,
+            "fast_free": 6000000,
+            "total_free": 9000000
+          },
+          "route_id": "workbench-execute-command-newshell-avail-endshell",
+          "run_id": "offline-ae-qualification",
+          "schema": "atestframework.application_ready_baseline.v1",
+          "session_id": "offline-ae-qualified-session",
+          "target_id": "offline-ae-qualified-machine"
+        },
+        "schema": "atestframework.application_ready_baseline_admission.v1"
+      },
+      "domain_counts": {
+        "application_ready_baseline": 1,
+        "baseline_observation": 1,
+        "filesystem": 5,
+        "process_termination": 2,
+        "resources": 2,
+        "target_health": 2
+      },
+      "filesystem_post_cleanup": {
+        "owned_paths": [
+          "RAM:AEFixture",
+          "RAM:atest-ae",
+          "RAM:atest/ae-lifecycle/"
+        ],
+        "still_present": []
+      },
+      "functional_evidence_ok": true,
+      "live_baseline_admission": {
+        "free_bytes": 9000000,
+        "markers": {
+          "live_baseline_artefact_id": "art-baseline_observation-8d45a773f0ab0c7e",
+          "live_baseline_content_digest": "3899d847827c397fa1a8907c047ee4d9a5e9ba69ed9c1c37241680ebc32c04b8",
+          "live_baseline_observed_at_utc": "2026-12-08T04:22:35Z",
+          "live_baseline_observer": "sysinfo.total_free",
+          "live_baseline_provenance_source": "registered_disposable_current_run",
+          "live_baseline_provenance_tier": "observed",
+          "live_baseline_run_id": "467c58af-a086-4ae8-99a0-8a5693494297",
+          "live_baseline_session_id": "offline-ae-qualified-session",
+          "live_baseline_target_id": "offline-ae-qualified-machine",
+          "live_current_run_observation": true
+        },
+        "objective_id": "APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION_OFFLINE",
+        "run_id": "467c58af-a086-4ae8-99a0-8a5693494297",
+        "schema": "atestframework.live_baseline_admission.v1",
+        "session_id": "offline-ae-qualified-session",
+        "target_id": "offline-ae-qualified-machine"
+      },
+      "matched_run_artefacts": 13,
+      "non_reclaim_evidence_problems": [],
+      "reclaim_baseline_free_bytes": 9000000,
+      "reclaim_delta_bytes": 176,
+      "reclaim_final_free_bytes": 8999824,
+      "result": {
+        "cleanup": "CLEANUP_FAILED",
+        "disposition_persist_failed": false,
+        "evidence_completeness": "COMPLETE",
+        "functional": "FAIL",
+        "infrastructure": "COMPLETED",
+        "messages": [
+          "post-cleanup lifecycle verification failed: free memory not restored to baseline (baseline=9000000, final=8999824)"
+        ],
+        "run_id": "467c58af-a086-4ae8-99a0-8a5693494297",
+        "stages": [
+          {
+            "detail": "",
+            "name": "capability_and_prerequisite_checks",
+            "stage": 1,
+            "status": "completed"
+          },
+          {
+            "detail": "",
+            "name": "resource_and_safety_checks",
+            "stage": 2,
+            "status": "completed"
+          },
+          {
+            "detail": "",
+            "name": "capture_initial_state",
+            "stage": 3,
+            "status": "completed"
+          },
+          {
+            "detail": "",
+            "name": "prepare_test_environment",
+            "stage": 4,
+            "status": "completed"
+          },
+          {
+            "detail": "",
+            "name": "execute_test",
+            "stage": 5,
+            "status": "completed"
+          },
+          {
+            "detail": "assertions satisfied",
+            "name": "evaluate_assertions",
+            "stage": 6,
+            "status": "completed"
+          },
+          {
+            "detail": "",
+            "name": "retrieve_evidence",
+            "stage": 7,
+            "status": "completed"
+          },
+          {
+            "detail": "free_bytes delta 176 exceeds tolerance 64 (final=8999824 baseline=9000000)",
+            "name": "cleanup_and_verify",
+            "stage": 8,
+            "status": "failed"
+          },
+          {
+            "detail": "",
+            "name": "record_result",
+            "stage": 9,
+            "status": "completed"
+          }
+        ],
+        "taint_reason": "application lifecycle evidence failed: free memory not restored to baseline (baseline=9000000, final=8999824)",
+        "tainted": true,
+        "target_id": "apolloexplorer-qualified-application",
+        "test_id": "apolloexplorer.qualified.application_lifecycle"
+      },
+      "run_id": "467c58af-a086-4ae8-99a0-8a5693494297"
+    },
+    "problems": []
+  },
+  "machine_id": "offline-ae-qualified-machine",
+  "objective_id": "APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION_OFFLINE",
+  "qualification_run_id": "offline-ae-qualification",
+  "result": {
+    "cleanup": "CLEANUP_FAILED",
+    "disposition_persist_failed": false,
+    "evidence_completeness": "COMPLETE",
+    "functional": "FAIL",
+    "infrastructure": "COMPLETED",
+    "messages": [
+      "post-cleanup lifecycle verification failed: free memory not restored to baseline (baseline=9000000, final=8999824)"
+    ],
+    "run_id": "467c58af-a086-4ae8-99a0-8a5693494297",
+    "stages": [
+      {
+        "detail": "",
+        "name": "capability_and_prerequisite_checks",
+        "stage": 1,
+        "status": "completed"
+      },
+      {
+        "detail": "",
+        "name": "resource_and_safety_checks",
+        "stage": 2,
+        "status": "completed"
+      },
+      {
+        "detail": "",
+        "name": "capture_initial_state",
+        "stage": 3,
+        "status": "completed"
+      },
+      {
+        "detail": "",
+        "name": "prepare_test_environment",
+        "stage": 4,
+        "status": "completed"
+      },
+      {
+        "detail": "",
+        "name": "execute_test",
+        "stage": 5,
+        "status": "completed"
+      },
+      {
+        "detail": "assertions satisfied",
+        "name": "evaluate_assertions",
+        "stage": 6,
+        "status": "completed"
+      },
+      {
+        "detail": "",
+        "name": "retrieve_evidence",
+        "stage": 7,
+        "status": "completed"
+      },
+      {
+        "detail": "free_bytes delta 176 exceeds tolerance 64 (final=8999824 baseline=9000000)",
+        "name": "cleanup_and_verify",
+        "stage": 8,
+        "status": "failed"
+      },
+      {
+        "detail": "",
+        "name": "record_result",
+        "stage": 9,
+        "status": "completed"
+      }
+    ],
+    "taint_reason": "application lifecycle evidence failed: free memory not restored to baseline (baseline=9000000, final=8999824)",
+    "tainted": true,
+    "target_id": "apolloexplorer-qualified-application",
+    "test_id": "apolloexplorer.qualified.application_lifecycle"
+  },
+  "run_id": "467c58af-a086-4ae8-99a0-8a5693494297",
+  "runner_entrypoint": "LifecycleRunner.run",
+  "scenario": "defect-delta-176",
+  "schema": "apolloexplorer.offline_lifecycle_integration.v1",
+  "session_id": "offline-ae-qualified-session",
+  "subsequent_contact_attempt": {
+    "adapter_contacts_after": 9,
+    "adapter_contacts_before": 9,
+    "infrastructure": "PREREQUISITE_BLOCKED",
+    "messages": [
+      "target disposition is TAINTED: application lifecycle evidence failed: free memory not restored to baseline (baseline=9000000, final=8999824)"
+    ],
+    "refused_before_contact": true,
+    "result_run_id": "blocked-f96e38d5-e3d4-4403-812f-dbb7fc1948be"
+  },
+  "target_contacted": false,
+  "transport": "controlled_offline_helpers",
+  "winuae_launched": false
+}

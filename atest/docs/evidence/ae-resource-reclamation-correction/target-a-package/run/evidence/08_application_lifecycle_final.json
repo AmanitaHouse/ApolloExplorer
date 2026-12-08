@@ -1,0 +1,120 @@
+{
+  "name": "application_lifecycle_final",
+  "stage": 8,
+  "payload": {
+    "evidence": {
+      "startup": {
+        "completed": true,
+        "observer": "ae.application_lifecycle.winuae.final",
+        "detail": "launcher Shell-route completed (route completion only)",
+        "adapter_claimed_ok": true
+      },
+      "readiness": {
+        "completed": true,
+        "observer": "ae.application_lifecycle.winuae.final",
+        "detail": "TCP + handshake observed during execute",
+        "adapter_claimed_ok": true
+      },
+      "execution": {
+        "completed": true,
+        "observer": "ae.application_lifecycle.winuae.final",
+        "detail": "DIR fixture matched during execute",
+        "adapter_claimed_ok": true
+      },
+      "shutdown": {
+        "completed": true,
+        "observer": "ae.application_lifecycle.winuae.final",
+        "detail": "PMT_SHUTDOWN_SERVER -> PMT_CLOSING; tasks exited; listener closed",
+        "adapter_claimed_ok": true
+      },
+      "reclamation": {
+        "completed": true,
+        "observer": "ae.application_lifecycle.winuae.final",
+        "detail": "owned paths confirmed absent",
+        "adapter_claimed_ok": true
+      },
+      "target_health": {
+        "observed": true,
+        "healthy": true,
+        "software_failure_detected": false,
+        "software_failure_code": null,
+        "alert_text": "verified_healthy",
+        "observer": "ae.application_lifecycle.winuae.final"
+      },
+      "termination": {
+        "observed": true,
+        "classification": "ORDERLY",
+        "listen_port_open": false,
+        "orderly_shutdown_acknowledged": true,
+        "observer": "ae.application_lifecycle.winuae.final",
+        "detail": "ae_protocol_shutdown_observed"
+      },
+      "filesystem": {
+        "observed": true,
+        "owned_paths": [
+          "RAM:AEFixture",
+          "RAM:atest-ae",
+          "RAM:atest/ae-lifecycle/"
+        ],
+        "still_present": [],
+        "observer": "ae.application_lifecycle.winuae.final"
+      },
+      "resources": {
+        "observed": true,
+        "baseline_free_bytes": 9555040,
+        "final_free_bytes": 9554864,
+        "tolerance_bytes": 64,
+        "observer": "ae.application_lifecycle.winuae.final"
+      },
+      "provenance": "observed",
+      "verification_stage": "post_cleanup",
+      "run_id": "2bc72b2c-c00a-4c94-ac7e-d6318ce58ed8",
+      "objective_id": "APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION",
+      "target_id": "apolloexplorer-qualified-application",
+      "session_id": "disposable-amigaos31-a4000-rrc-a-0117f0b279d4",
+      "session_owned_paths": [
+        "RAM:AEFixture",
+        "RAM:atest-ae",
+        "RAM:atest/ae-lifecycle/"
+      ],
+      "observation_artefacts": [
+        {
+          "domain": "target_health",
+          "artefact_id": "art-target_health-d45300542a7be88f",
+          "content_digest": "53b3f86ce8b36099558e7d15a5a324da830cf5677f739e2d23a60614bb18a474",
+          "captured_seq": 10
+        },
+        {
+          "domain": "process_termination",
+          "artefact_id": "art-process_termination-471abab8e19ed027",
+          "content_digest": "6f2822810bbf21c83508d3bb7129f14b6c3b414281d338196f90bcede3999a93",
+          "captured_seq": 11
+        },
+        {
+          "domain": "filesystem",
+          "artefact_id": "art-filesystem-37a57250e7b1c9a2",
+          "content_digest": "0e2f3c34b2c4356055a5250756c379c2bbca892dee421d0a1b2f43082f9bc597",
+          "captured_seq": 12
+        },
+        {
+          "domain": "resources",
+          "artefact_id": "art-resources-4db598e605b038dd",
+          "content_digest": "04f4d65495a86f82bc424f37254f227164cd6ae93fa1807a4d8ebc31be7c6aa6",
+          "captured_seq": 13
+        }
+      ],
+      "adapter_declared_success": true,
+      "notes": "ApolloExplorer server lifecycle on disposable WinUAE"
+    },
+    "issues": [
+      "free memory not restored to baseline (baseline=9555040, final=9554864)"
+    ],
+    "cleanup_disposition": "CLEANUP_FAILED",
+    "runner_session_owned_paths": [
+      "RAM:AEFixture",
+      "RAM:atest-ae",
+      "RAM:atest/ae-lifecycle/"
+    ]
+  },
+  "note": ""
+}

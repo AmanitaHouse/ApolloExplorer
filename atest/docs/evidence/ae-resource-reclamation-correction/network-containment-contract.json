@@ -1,0 +1,134 @@
+{
+  "schema": "apolloexplorer.ae_network_containment_verification.v1",
+  "generated_at": "2026-12-08T03:49:42Z",
+  "objective_id": "APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION",
+  "emulator_launched": false,
+  "target_contact": false,
+  "external_probes_sent": false,
+  "bsdsocket_model": "WinUAE bsdsocket.library emulation shares the host Winsock stack; guest INADDR_ANY binds are host-visible on non-loopback interfaces unless a host process-scoped boundary is enforced.",
+  "historical_target_a_isolation_claimed": false,
+  "historical_target_a_isolation_note": "Target A preflight recorded UAE flags and free ports only; it did not establish positively enforced host containment. That run must not be retrospectively described as network-isolated.",
+  "application_ports": {
+    "tcp_application": 30302,
+    "udp_discovery_broadcast": 30301
+  },
+  "uae_configuration": {
+    "path": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-rrc-a\\amigaos31-a4000-rrc-a.uae",
+    "sha256": "9887db3849edc6381e25f61a1c150987fcde73ce3fb8232ed9057e568ac59ccb",
+    "present": true,
+    "ok": true,
+    "values": {
+      "bsdsocket_emu": "true",
+      "sana2": "false",
+      "uaeserial": "false",
+      "scsi": "false"
+    },
+    "required": {
+      "bsdsocket_emu": "true",
+      "sana2": "false",
+      "uaeserial": "false",
+      "scsi": "false"
+    }
+  },
+  "winuae_executable": {
+    "path": "D:\\Program Files\\WinUAE\\winuae64.exe",
+    "sha256": "f3e55700fd811cd543fdfebf6c3221cfaa3d385828f110c6d3eb534c64503123",
+    "present": true
+  },
+  "ensure": {
+    "created": false,
+    "returncode": 1,
+    "stderr": "New-NetFirewallRule : Access is denied. \nAt line:17 char:3\n+   New-NetFirewallRule -DisplayName 'ATEST-AE-CONTAIN-rrc-allow-loopba ...\n+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n    + CategoryInfo          : PermissionDenied: (MSFT_NetFirewallRule:root/standardcimv2/MSFT_NetFirewallRule) [New-Ne \n   tFirewallRule], CimException\n    + FullyQualifiedErrorId : Windows System Error 5,New-NetFirewallRule",
+    "rules": [],
+    "rule_names": {
+      "allow_loopback_in": "ATEST-AE-CONTAIN-rrc-allow-loopback-in",
+      "block_inbound": "ATEST-AE-CONTAIN-rrc-block-inbound",
+      "allow_loopback_out": "ATEST-AE-CONTAIN-rrc-allow-loopback-out",
+      "block_outbound": "ATEST-AE-CONTAIN-rrc-block-outbound"
+    },
+    "program": "D:\\Program Files\\WinUAE\\winuae64.exe",
+    "allowed_inbound_tcp_ports": [
+      16816,
+      30302
+    ],
+    "allowed_remote": "127.0.0.1",
+    "blocked": [
+      "non-loopback inbound TCP",
+      "non-loopback outbound TCP/UDP"
+    ]
+  },
+  "firewall_verification": {
+    "ok": false,
+    "returncode": 0,
+    "stderr": "",
+    "rules": [
+      {
+        "name": "ATEST-AE-CONTAIN-rrc-allow-loopback-in",
+        "present": false
+      },
+      {
+        "name": "ATEST-AE-CONTAIN-rrc-block-inbound",
+        "present": false
+      },
+      {
+        "name": "ATEST-AE-CONTAIN-rrc-allow-loopback-out",
+        "present": false
+      },
+      {
+        "name": "ATEST-AE-CONTAIN-rrc-block-outbound",
+        "present": false
+      }
+    ],
+    "program": "D:\\Program Files\\WinUAE\\winuae64.exe"
+  },
+  "offline_policy_assertions": [
+    {
+      "traffic": "allow-loopback-in",
+      "expected_action": "Allow",
+      "passed": false,
+      "detail": {
+        "name": "ATEST-AE-CONTAIN-rrc-allow-loopback-in",
+        "present": false
+      }
+    },
+    {
+      "traffic": "block-inbound",
+      "expected_action": "Block",
+      "passed": false,
+      "detail": {
+        "name": "ATEST-AE-CONTAIN-rrc-block-inbound",
+        "present": false
+      }
+    },
+    {
+      "traffic": "allow-loopback-out",
+      "expected_action": "Allow",
+      "passed": false,
+      "detail": {
+        "name": "ATEST-AE-CONTAIN-rrc-allow-loopback-out",
+        "present": false
+      }
+    },
+    {
+      "traffic": "block-outbound",
+      "expected_action": "Block",
+      "passed": false,
+      "detail": {
+        "name": "ATEST-AE-CONTAIN-rrc-block-outbound",
+        "present": false
+      }
+    },
+    {
+      "traffic": "external_host_probes",
+      "expected_action": "not_performed",
+      "passed": true,
+      "detail": "no packets sent to non-loopback hosts"
+    }
+  ],
+  "launch_contract": {
+    "require_firewall_ok_before_managed_session": true,
+    "bound_executable": "D:\\Program Files\\WinUAE\\winuae64.exe",
+    "bound_uae_config": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-rrc-a\\amigaos31-a4000-rrc-a.uae"
+  },
+  "status": "blocked"
+}

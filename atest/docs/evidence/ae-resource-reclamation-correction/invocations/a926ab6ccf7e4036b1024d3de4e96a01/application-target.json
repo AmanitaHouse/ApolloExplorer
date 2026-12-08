@@ -1,0 +1,16 @@
+{
+  "adapter": "ae_application_lifecycle",
+  "target_id": "apolloexplorer-qualified-application",
+  "registered_target": "amigaos31-a4000-rrc-a",
+  "extensions": [
+    "ae_application_lifecycle_adapter"
+  ],
+  "adapter_options": {
+    "amigent_src": "D:\\Development\\per\\amigent\\src",
+    "server_binary_path": "D:\\Development\\per\\ApolloExplorer\\atest\\artifacts\\builds\\d6b8583-a0a164b7571c\\ApolloExplorerSrv",
+    "launcher_binary_path": "D:\\Development\\per\\ApolloExplorer\\atest\\artifacts\\ae_lifecycle_launcher",
+    "expected_server_sha256": "a0a164b7571c8f3c8c2c22e845d1674afe79b7e82c2f63f02131a1667412fb4f",
+    "expected_launcher_sha256": "ac5956afad504efc1161c83a1c52342f4d76bb92ee301c9feffa5af48a733088",
+    "qualified_environment_admission_path": "D:\\Development\\per\\ApolloExplorer\\atest\\docs\\evidence\\ae-resource-reclamation-correction\\invocations\\a926ab6ccf7e4036b1024d3de4e96a01\\qualified-environment-admission.json"
+  }
+}

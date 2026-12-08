@@ -1,0 +1,10 @@
+{
+  "run_id": "2bc72b2c-c00a-4c94-ac7e-d6318ce58ed8",
+  "target_id": "amigaos31-a4000-rrc-a",
+  "test_id": "apolloexplorer.qualified.application_lifecycle",
+  "started_at": "2026-12-08T03:02:20.162268+00:00",
+  "status": "completed",
+  "pid": 45168,
+  "holder": "active",
+  "completed_at": "2026-12-08T03:03:06.138559+00:00"
+}

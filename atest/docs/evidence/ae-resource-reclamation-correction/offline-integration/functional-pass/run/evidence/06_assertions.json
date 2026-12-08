@@ -1,0 +1,9 @@
+{
+  "name": "assertions",
+  "stage": 6,
+  "payload": {
+    "passed": true,
+    "detail": "assertions satisfied"
+  },
+  "note": ""
+}

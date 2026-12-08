@@ -1,0 +1,129 @@
+{
+  "name": "retrieved",
+  "stage": 7,
+  "payload": {
+    "stdout": "AE_DIR=marker.txt,subdir",
+    "application_lifecycle": {
+      "startup": {
+        "completed": true,
+        "observer": "ae.application_lifecycle.winuae",
+        "detail": "launcher Shell-route completed (route completion only)",
+        "adapter_claimed_ok": true
+      },
+      "readiness": {
+        "completed": true,
+        "observer": "ae.application_lifecycle.winuae",
+        "detail": "TCP 30302 + handshake 1.4.5U",
+        "adapter_claimed_ok": true
+      },
+      "execution": {
+        "completed": true,
+        "observer": "ae.application_lifecycle.winuae",
+        "detail": "DIR fixture matched via protocol client",
+        "adapter_claimed_ok": true
+      },
+      "shutdown": {
+        "completed": true,
+        "observer": "ae.application_lifecycle.winuae",
+        "detail": "PMT_SHUTDOWN_SERVER -> PMT_CLOSING; tasks exited; listener closed",
+        "adapter_claimed_ok": true
+      },
+      "reclamation": {
+        "completed": false,
+        "observer": "ae.application_lifecycle.winuae",
+        "detail": "pending",
+        "adapter_claimed_ok": false
+      },
+      "target_health": {
+        "observed": true,
+        "healthy": true,
+        "software_failure_detected": false,
+        "software_failure_code": null,
+        "alert_text": "verified_healthy",
+        "observer": "ae.application_lifecycle.winuae"
+      },
+      "termination": {
+        "observed": true,
+        "classification": "ORDERLY",
+        "listen_port_open": false,
+        "orderly_shutdown_acknowledged": true,
+        "observer": "ae.application_lifecycle.winuae",
+        "detail": "ae_protocol_shutdown_observed"
+      },
+      "filesystem": {
+        "observed": true,
+        "owned_paths": [
+          "RAM:AEFixture",
+          "RAM:atest-ae",
+          "RAM:atest/ae-lifecycle/"
+        ],
+        "still_present": [
+          "RAM:AEFixture",
+          "RAM:atest-ae",
+          "RAM:atest/ae-lifecycle/"
+        ],
+        "observer": "ae.application_lifecycle.winuae"
+      },
+      "resources": {
+        "observed": true,
+        "baseline_free_bytes": 9555040,
+        "final_free_bytes": 9515384,
+        "tolerance_bytes": 64,
+        "observer": "ae.application_lifecycle.winuae"
+      },
+      "provenance": "observed",
+      "verification_stage": "execute",
+      "run_id": "2bc72b2c-c00a-4c94-ac7e-d6318ce58ed8",
+      "objective_id": "APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION",
+      "target_id": "apolloexplorer-qualified-application",
+      "session_id": "disposable-amigaos31-a4000-rrc-a-0117f0b279d4",
+      "session_owned_paths": [
+        "RAM:AEFixture",
+        "RAM:atest-ae",
+        "RAM:atest/ae-lifecycle/"
+      ],
+      "observation_artefacts": [
+        {
+          "domain": "target_health",
+          "artefact_id": "art-target_health-670c363d9dfcdf53",
+          "content_digest": "3ad120e8381451d0e5de994adfe220c90e4766458e0e4ec7ce15aeb89388d1a3",
+          "captured_seq": 6
+        },
+        {
+          "domain": "process_termination",
+          "artefact_id": "art-process_termination-bab28046e71c51c0",
+          "content_digest": "2f4d4083617d2e84a9a64710337c332cd7387e5f71cec66bb6b3b322ae4b08ee",
+          "captured_seq": 7
+        },
+        {
+          "domain": "filesystem",
+          "artefact_id": "art-filesystem-247916931e62dbaf",
+          "content_digest": "13ee59c5ad3836699fbbbcaab5a331202cff99724878ef2c3eabdb3f25a8c1b6",
+          "captured_seq": 8
+        },
+        {
+          "domain": "resources",
+          "artefact_id": "art-resources-28d50cc11c045448",
+          "content_digest": "0caa8cf33f162015f3ea28b82e46f4bebe2d3ac7b3832062dcb265ca6bee525b",
+          "captured_seq": 9
+        }
+      ],
+      "adapter_declared_success": true,
+      "notes": "ApolloExplorer server lifecycle on disposable WinUAE"
+    },
+    "baseline": {
+      "free_bytes": 9515384,
+      "paths": [
+        "RAM:AEFixture",
+        "RAM:AEFixture/marker.txt",
+        "RAM:AEFixture/subdir",
+        "RAM:atest-ae",
+        "RAM:atest-ae/ApolloExplorerSrv",
+        "RAM:atest/ae-lifecycle/",
+        "RAM:atest/ae-lifecycle/owned-marker"
+      ],
+      "environment": "workbench"
+    }
+  },
+  "note": ""
+}

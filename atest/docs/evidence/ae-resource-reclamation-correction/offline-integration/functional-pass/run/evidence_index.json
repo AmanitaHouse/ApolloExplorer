@@ -1,0 +1,58 @@
+[
+  {
+    "name": "baseline",
+    "stage": 3,
+    "status": "durably_persisted",
+    "note": "",
+    "payload_file": "03_baseline.json"
+  },
+  {
+    "name": "prepare",
+    "stage": 4,
+    "status": "durably_persisted",
+    "note": "",
+    "payload_file": "04_prepare.json"
+  },
+  {
+    "name": "execute",
+    "stage": 5,
+    "status": "durably_persisted",
+    "note": "",
+    "payload_file": "05_execute.json"
+  },
+  {
+    "name": "application_lifecycle",
+    "stage": 5,
+    "status": "durably_persisted",
+    "note": "",
+    "payload_file": "05_application_lifecycle.json"
+  },
+  {
+    "name": "assertions",
+    "stage": 6,
+    "status": "durably_persisted",
+    "note": "",
+    "payload_file": "06_assertions.json"
+  },
+  {
+    "name": "retrieved",
+    "stage": 7,
+    "status": "durably_persisted",
+    "note": "",
+    "payload_file": "07_retrieved.json"
+  },
+  {
+    "name": "cleanup",
+    "stage": 8,
+    "status": "durably_persisted",
+    "note": "",
+    "payload_file": "08_cleanup.json"
+  },
+  {
+    "name": "application_lifecycle_final",
+    "stage": 8,
+    "status": "durably_persisted",
+    "note": "",
+    "payload_file": "08_application_lifecycle_final.json"
+  }
+]

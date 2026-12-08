@@ -36,6 +36,29 @@ def _read_json(path: Path) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+def workspace_parent_from_stage_evidence(doc: MappingLike) -> dict[str, Any]:
+    """Extract workspace_parent from authoritative runner evidence shapes.
+
+    Prepare persists the adapter payload directly
+    (``payload.workspace_parent``). Cleanup wraps the adapter result
+    (``payload.result.workspace_parent``). Do not invent other schemas.
+    """
+    if not isinstance(doc, dict):
+        return {}
+    payload = doc.get("payload")
+    if not isinstance(payload, dict):
+        return {}
+    direct = payload.get("workspace_parent")
+    if isinstance(direct, dict):
+        return direct
+    nested = payload.get("result")
+    if isinstance(nested, dict):
+        wrapped = nested.get("workspace_parent")
+        if isinstance(wrapped, dict):
+            return wrapped
+    return {}
+
+
 def _qualification_profile_is_complete(profile: MappingLike) -> bool:
     if not isinstance(profile, dict):
         return False
@@ -289,8 +312,8 @@ def inspect_application_evidence(
 
     prepare = _read_json(run_dir / "evidence" / "04_prepare.json")
     cleanup = _read_json(run_dir / "evidence" / "08_cleanup.json")
-    prepare_parent = ((prepare.get("payload") or {}).get("workspace_parent") or {})
-    cleanup_parent = ((cleanup.get("payload") or {}).get("workspace_parent") or {})
+    prepare_parent = workspace_parent_from_stage_evidence(prepare)
+    cleanup_parent = workspace_parent_from_stage_evidence(cleanup)
     prepare_events = prepare_parent.get("events") or []
     cleanup_events = cleanup_parent.get("events") or []
     parent_created = any(
@@ -310,12 +333,12 @@ def inspect_application_evidence(
         for event in cleanup_events
         if isinstance(event, dict)
     )
-    parent_unestablished = bool(
-        prepare_parent.get("ownership_unestablished")
-        or cleanup_parent.get("ownership_unestablished")
-    )
+    prepare_unestablished = prepare_parent.get("ownership_unestablished") or []
+    cleanup_unestablished = cleanup_parent.get("ownership_unestablished") or []
+    parent_unestablished = bool(prepare_unestablished) or bool(cleanup_unestablished)
     if (
         prepare_parent.get("path") != "RAM:atest"
+        or cleanup_parent.get("path") != "RAM:atest"
         or parent_created == parent_pre_existing
         or parent_unestablished
         or (parent_created and not parent_removed)
@@ -704,14 +727,24 @@ def assess(summary: dict[str, Any]) -> dict[str, Any]:
         if value
     )
     non_reclaim_problems = list(evidence.get("non_reclaim_evidence_problems") or ())
-    # If inspect didn't populate the split, treat all evidence problems as blocking
-    # except pure reclaim delta complaints already encoded in result cleanup.
+    # If inspect did not classify problems, every evidence problem is blocking.
+    # Do not treat arbitrary strings containing "reclaim" / "free_bytes" as a
+    # reclamation-only failure: missing, inconsistent or malformed measurement
+    # evidence must remain REJECTED.
     if "non_reclaim_evidence_problems" not in evidence:
-        non_reclaim_problems = [
-            p
-            for p in (application.get("evidence_problems") or ())
-            if "reclaim" not in p.lower()
-        ]
+        non_reclaim_problems = list(application.get("evidence_problems") or ())
+
+    baseline_free = evidence.get("reclaim_baseline_free_bytes")
+    final_free = evidence.get("reclaim_final_free_bytes")
+    measurement_complete = (
+        isinstance(delta, int)
+        and delta >= 0
+        and isinstance(baseline_free, int)
+        and isinstance(final_free, int)
+        and baseline_free >= 0
+        and final_free >= 0
+        and delta == abs(int(baseline_free) - int(final_free))
+    )
 
     functional_pass_core = (
         qualified
@@ -729,13 +762,16 @@ def assess(summary: dict[str, Any]) -> dict[str, Any]:
         and result.get("tainted") is False
         and application.get("disposition_after") == "CLEAN"
         and reclaim_ok
+        and measurement_complete
         and isinstance(delta, int)
+        and delta <= RECLAIM_TOLERANCE_BYTES
     )
 
     defect_detection = (
         qualified
         and dispositions_verified
         and teardown
+        and not problems
         and not non_reclaim_problems
         and infrastructure_ok
         and stages_functional
@@ -747,10 +783,9 @@ def assess(summary: dict[str, Any]) -> dict[str, Any]:
         and result.get("tainted") is True
         and application.get("disposition_after") == "TAINTED"
         and stage8 == "failed"
+        and measurement_complete
         and isinstance(delta, int)
         and delta > RECLAIM_TOLERANCE_BYTES
-        # Evidence problems, if any, must be solely reclaim-related.
-        and all("reclaim" in p.lower() or "free_bytes" in p.lower() for p in problems)
     )
 
     verdict = (

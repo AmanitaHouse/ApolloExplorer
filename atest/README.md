@@ -26,11 +26,14 @@ python -m pip install -U pip
 python -m pip install "git+https://github.com/AmanitaHouse/ATestFramework.git@<PINNED_FRAMEWORK_COMMIT>"
 ```
 
-For the current qualified objective, `<PINNED_FRAMEWORK_COMMIT>` is
-`42fdcdf52993885b1658d06f528a4951c5e5b0c7`, also enforced by
-`tools/run_ae_qualified_lifecycle.py`. Historical live run `235c6bf4` used
-framework revision `e05575f25bdce78c28340e94e3c2e1079c0192de`; that execution
-identity remains preserved in its evidence package.
+For `APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION`, `<PINNED_FRAMEWORK_COMMIT>`
+is `8e54de252c8d9b790f66914f718671d52637111b` (ATestFramework PR #52
+squash-merged to `main`), enforced by
+`tools/run_ae_resource_reclamation_correction.py`. Target A live execution used
+historical revision `9bbc5ea87914285380ded6095df1f68f11548ed7`. Historical
+qualified-lifecycle live run `235c6bf4` used
+`e05575f25bdce78c28340e94e3c2e1079c0192de`; those execution identities remain
+preserved in their evidence packages.
 
 ## Qualified lifecycle objective
 
@@ -90,6 +93,46 @@ than by operator or agent recollection:
 Leaving a test-owned emulator running requires explicit operator
 authorisation. Never start WinUAE by hand for adoption runs, and never use
 name-based kills (`Get-Process winuae | Stop-Process`, `taskkill /IM`).
+
+## RRC process-scoped network containment
+
+The resource reclamation runner requires fresh `contained_ready` evidence
+bound to the registered target, objective, WinUAE executable and digest, UAE
+config and digest, intended loopback endpoint, and the exact firewall policy.
+A free AE port alone is not containment.
+
+Installation and rollback require an operator-authorised elevated PowerShell;
+the scripts refuse and never attempt self-elevation. The narrow authorisation
+ask is one invocation affecting only the named
+`ATEST-AE-CONTAIN-<tag>-*` rules:
+
+```powershell
+# Explicit elevated operator action (transactional; removes the tag on failure)
+.\tools\install_ae_winuae_containment.ps1 -Action Install `
+  -ProgramPath "D:\Program Files\WinUAE\winuae64.exe" -Tag rrc `
+  -AmiGentPorts <registered-endpoint-port>
+
+# Non-elevated effective-policy verification; output is write-once
+.\tools\install_ae_winuae_containment.ps1 -Action Verify `
+  -ProgramPath "D:\Program Files\WinUAE\winuae64.exe" -Tag rrc `
+  -AmiGentPorts <registered-endpoint-port> -Target <registered-target> `
+  -UaeConfig <registered-uae-path> -EvidenceOut <fresh-evidence.json>
+
+# Explicit elevated operator action; removes only this tag
+.\tools\install_ae_winuae_containment.ps1 -Action Rollback -Tag rrc
+```
+
+Pass the fresh evidence to both RRC entry points with
+`--containment-evidence <fresh-evidence.json>`. `preflight` requires its
+`contained_ready` check for `live_launch_ready`; `run` independently checks
+the current effective policy immediately before `ManagedSession`, and the
+inner path polls it during each target-contacting stage.
+
+An optional controlled probe is provided as
+`tools/ae_containment_probe.cs`. Its build command is in the source header.
+Install the same rule shape for the compiled probe under `rrc-probe`, then
+pass `--probe-exe` to the Python verifier. It uses only loopback and an address
+assigned to the local host; it never probes a physical or external host.
 
 Or run stages individually:
 

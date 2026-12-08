@@ -1,0 +1,19 @@
+{
+  "runner_entrypoint": "LifecycleRunner.run",
+  "scenarios": {
+    "defect-delta-176": {
+      "disposition": "TAINTED",
+      "run_id": "467c58af-a086-4ae8-99a0-8a5693494297",
+      "subsequent_contact_refused": true,
+      "verdict": "DEFECT_DETECTION_DEMONSTRATED"
+    },
+    "functional-pass": {
+      "disposition": "CLEAN",
+      "run_id": "6cadda22-86b6-42fb-8e8c-5c3a33ab5ba9",
+      "verdict": "FUNCTIONAL_PASS"
+    }
+  },
+  "schema": "apolloexplorer.offline_lifecycle_collection.v1",
+  "target_contacted": false,
+  "winuae_launched": false
+}

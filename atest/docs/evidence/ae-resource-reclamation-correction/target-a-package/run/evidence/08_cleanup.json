@@ -1,0 +1,44 @@
+{
+  "name": "cleanup",
+  "stage": 8,
+  "payload": {
+    "result": {
+      "phase": "cleanup",
+      "paths": [],
+      "owned_paths": [],
+      "free_bytes": 9554864,
+      "workspace_parent": {
+        "path": "RAM:atest",
+        "owned": false,
+        "events": [
+          {
+            "event": "acquire",
+            "path": "RAM:atest",
+            "observed_at": "2026-12-08T03:02:24Z",
+            "outcome": "created_owned"
+          },
+          {
+            "event": "release",
+            "path": "RAM:atest",
+            "observed_at": "2026-12-08T03:02:57Z",
+            "outcome": "removed"
+          }
+        ],
+        "leaf_events": [
+          {
+            "event": "acquire",
+            "path": "RAM:atest/ae-lifecycle",
+            "observed_at": "2026-12-08T03:02:24Z",
+            "absence_basis": "parent_created_by_run",
+            "outcome": "created_owned"
+          }
+        ],
+        "ownership_unestablished": []
+      }
+    },
+    "verify": [
+      "free_bytes delta 176 exceeds tolerance 64 (final=9554864 baseline=9555040)"
+    ]
+  },
+  "note": ""
+}
