@@ -1,0 +1,11 @@
+{
+  "binary_name": "ApolloExplorerSrv",
+  "product_source_commit": "b264d1f23c154b9beec08cfa0a8f7aec50fd90a3",
+  "shared_parser": "Amiga/read_arguments.inc",
+  "build_command": "make -C Amiga ApolloExplorerSrv",
+  "compiler": "ApolloCrossDev GCC-6.50-Dev, m68k-amigaos-gcc 6.5.0b 240104120137",
+  "size_bytes": 37248,
+  "sha256": "9427c6663d494890530ace72c89bff039948064ef65d8eb6f87d0eeca0fecb3f",
+  "byte_identical_to": "atest/artifacts/builds/freeargs-correction/ApolloExplorerSrv",
+  "comparison": "cmp returned 0; the existing artefact was not replaced."
+}
