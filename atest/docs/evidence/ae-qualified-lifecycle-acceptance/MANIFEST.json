@@ -1,6 +1,6 @@
 {
   "schema": "apolloexplorer.ae_qualified_lifecycle_review_evidence.v2",
-  "packaged_at": "2026-12-08T02:13:21Z",
+  "packaged_at": "2026-12-08T02:14:12Z",
   "target_contact": false,
   "objective_id": "APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE",
   "registered_target": "amigaos31-a4000-ae-1",
@@ -124,8 +124,8 @@
     "offline_verification": {
       "path": "D:\\Development\\per\\ApolloExplorer\\atest\\docs\\evidence\\ae-offline-verification-final.json",
       "present": true,
-      "sha256": "42a8eae14d61d5cf22e7d2ea57b7f8ddb480db943803ec07089d04b260eeb859",
-      "size": 1415
+      "sha256": "d465113d8b65effad35241cd6470b65c3224adb377156c84fb03d3bf63797d0e",
+      "size": 1304
     },
     "application_artefact_files": [
       {

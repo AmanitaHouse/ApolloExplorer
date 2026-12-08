@@ -1,7 +1,6 @@
 {
-  "recorded_at": "2026-12-08T02:13:21Z",
-  "checkout_revision": "283d50a28d6c72cbc31c5d4a583d63a693c6a04a",
-  "working_tree_dirty_excluding_untracked_tools": false,
+  "recorded_at": "2026-12-08T02:14:12Z",
+  "checkout_revision": "426806e673478c3c56e172c63bb7d7061aad0d2a",
   "interpreter": "D:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Scripts\\python.exe",
   "python_version": "3.13.14",
   "atestframework_module": "D:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Lib\\site-packages\\atestframework\\__init__.py",
@@ -15,19 +14,19 @@
   },
   "command": "python -m pytest tests/test_qualified_lifecycle.py tests/unit/test_consumer_adoption_contracts.py -q",
   "collected": [
-    "32 tests collected in 0.20s"
+    "32 tests collected in 0.29s"
   ],
   "result": [
-    "FAILED tests/unit/test_consumer_adoption_contracts.py::test_consumer_tools_write_evidence_only_through_write_once_helpers",
-    "1 failed, 31 passed in 5.29s"
+    "FAILED tests/test_qualified_lifecycle.py::test_durable_application_evidence_contract",
+    "1 failed, 31 passed in 5.31s"
   ],
   "exit_code": 1,
   "stricter_retained_reassessment_verdict": "REJECTED",
   "stricter_retained_reassessment_delta_bytes": 176,
   "git_status_porcelain": [
+    "M atest/qualified_acceptance.py",
     "?? Amiga/ApolloExplorerSrv",
     "?? artifacts/",
-    "?? atest/evidence/review/COMMIT_MSG.txt",
-    "?? atest/tools/reassess_ae_retained_evidence.py"
+    "?? atest/evidence/review/COMMIT_MSG.txt"
   ]
 }
