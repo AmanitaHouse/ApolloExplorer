@@ -45,6 +45,13 @@ def _qualification_profile_is_complete(profile: MappingLike) -> bool:
     cleanup = profile.get("post_qualification_cleanup") or {}
     cycles = stability.get("cycles") or []
     framework_cycles = framework.get("cycles") or []
+    minimum_cycles = stability.get("minimum_cycles")
+    cycles_supplied = stability.get("cycles_supplied")
+    if (
+        type(minimum_cycles) is not int  # noqa: E721
+        or type(cycles_supplied) is not int  # noqa: E721
+    ):
+        return False
     return all(
         (
             profile.get("schema")
@@ -56,10 +63,9 @@ def _qualification_profile_is_complete(profile: MappingLike) -> bool:
             qualification.get("verdict") == "ACCEPT",
             stability.get("verdict") == "STABLE",
             stability.get("failures") == [],
-            isinstance(stability.get("minimum_cycles"), int),
-            stability.get("minimum_cycles", 0) >= 5,
-            stability.get("cycles_supplied") == len(cycles),
-            len(cycles) >= stability.get("minimum_cycles", 0),
+            minimum_cycles >= 5,
+            cycles_supplied == len(cycles),
+            len(cycles) >= minimum_cycles,
             framework.get("verdict") == "ACCEPT",
             framework.get("failures") == [],
             framework.get("independent_of_memory") is True,

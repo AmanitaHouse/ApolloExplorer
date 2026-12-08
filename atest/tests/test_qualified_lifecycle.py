@@ -170,6 +170,38 @@ def test_qualification_handoff_refuses_wrong_binding(
     assert problems
 
 
+def test_qualification_profile_requires_complete_cycles_and_cleanup() -> None:
+    assert not acceptance._qualification_profile_is_complete(
+        {
+            "schema": "atestframework.qualified_profile_assessment.v1",
+            "profile_id": "test-profile",
+            "verdict": "ACCEPT",
+            "initialisation": {"verdict": "ACCEPT"},
+            "qualification": {
+                "verdict": "ACCEPT",
+                "stability": {
+                    "verdict": "STABLE",
+                    "failures": [],
+                    "minimum_cycles": 5,
+                    "cycles_supplied": 1,
+                    "cycles": [{"cycle": 1}],
+                },
+            },
+            "framework_resources": {
+                "verdict": "ACCEPT",
+                "failures": [],
+                "independent_of_memory": True,
+                "cycles": [{"cycle": 1}],
+            },
+            "post_qualification_cleanup": {
+                "verdict": "REJECT",
+                "failures": ["incomplete cleanup"],
+            },
+            "cold_start_comparison": {"independent": True},
+        }
+    )
+
+
 def test_failed_qualification_blocks_application() -> None:
     verdict = acceptance.assess(
         {
@@ -197,7 +229,7 @@ def test_binary_identity_refuses_incorrect_sha(tmp_path: Path) -> None:
     assert detail["actual_server_sha256"] != detail["expected_server_sha256"]
 
 
-def test_historical_209728_reclaim_remains_negative_reference() -> None:
+def test_historical_209728_reclaim_is_preservation_only_not_acceptance() -> None:
     fixture = json.loads(
         (
             ATEST / "evidence" / "review" / "AE_RECLAIM_DEFECT_289d6efd.json"
@@ -212,6 +244,7 @@ def test_historical_209728_reclaim_remains_negative_reference() -> None:
         {
             "qualification": {
                 "accepted": True,
+                "disposition_verified": True,
                 "evidence_problems": [],
                 "application_contacted_when_blocked": False,
             },
@@ -226,16 +259,21 @@ def test_historical_209728_reclaim_remains_negative_reference() -> None:
                 },
                 "evidence": {
                     "reclaim_delta_bytes": delta,
-                    "non_reclaim_evidence_problems": [],
+                    "non_reclaim_evidence_problems": [
+                        "historical fixture has no complete retained lifecycle evidence"
+                    ],
                 },
-                "evidence_problems": [],
+                "evidence_problems": [
+                    "historical fixture has no complete retained lifecycle evidence"
+                ],
                 "disposition_after": "TAINTED",
+                "disposition_verified": True,
             },
             "managed_session": _verified_teardown(),
         }
     )
     assert delta == 209728
-    assert verdict["verdict"] == acceptance.DEFECT_DETECTION_DEMONSTRATED
+    assert verdict["verdict"] == acceptance.REJECTED
     assert fixture["status"] == "open_recorded_only"
 
 
@@ -247,6 +285,7 @@ def test_functional_pass_requires_measured_reclaim_within_tolerance() -> None:
     base = {
         "qualification": {
             "accepted": True,
+            "disposition_verified": True,
             "evidence_problems": [],
             "application_contacted_when_blocked": False,
         },
@@ -265,6 +304,7 @@ def test_functional_pass_requires_measured_reclaim_within_tolerance() -> None:
             },
             "evidence_problems": [],
             "disposition_after": "CLEAN",
+            "disposition_verified": True,
         },
         "managed_session": _verified_teardown(),
     }
@@ -694,6 +734,15 @@ def test_durable_application_evidence_contract(tmp_path: Path) -> None:
     )
     assert problems == [], problems
     assert facts["reclaim_delta_bytes"] == 0
+    _facts, mismatch = acceptance.inspect_application_evidence(
+        disposition,
+        run_id,
+        machine_id=machine_id,
+        session_id=session_id,
+        objective_id=runner.OBJECTIVE_ID,
+        expected_qualification_run_id="different-qualification-run",
+    )
+    assert any("different qualification run" in problem for problem in mismatch)
     stages = [
         {
             "stage": n,
@@ -707,6 +756,7 @@ def test_durable_application_evidence_contract(tmp_path: Path) -> None:
         {
             "qualification": {
                 "accepted": True,
+                "disposition_verified": True,
                 "evidence_problems": [],
                 "application_contacted_when_blocked": False,
             },
@@ -728,6 +778,7 @@ def test_durable_application_evidence_contract(tmp_path: Path) -> None:
                 },
                 "evidence_problems": problems,
                 "disposition_after": "CLEAN",
+                "disposition_verified": True,
             },
             "managed_session": _verified_teardown(),
         }
@@ -862,6 +913,7 @@ def test_retained_live_run_refuses_ambiguous_acquisitions(tmp_path: Path) -> Non
     )
     assert facts["reclaim_delta_bytes"] == 176
     assert sum("ambiguous or inconsistent acquisition" in p for p in problems) == 2
+    assert any("workspace parent ownership" in p for p in problems)
     assert all("target_id binding refused" not in p for p in problems)
 
 
@@ -878,6 +930,7 @@ def test_incomplete_teardown_and_non_reclaim_defect_are_rejected() -> None:
     summary = {
         "qualification": {
             "accepted": True,
+            "disposition_verified": True,
             "evidence_problems": [],
             "application_contacted_when_blocked": False,
         },
@@ -896,6 +949,7 @@ def test_incomplete_teardown_and_non_reclaim_defect_are_rejected() -> None:
             },
             "evidence_problems": ["filesystem ownership ambiguous"],
             "disposition_after": "TAINTED",
+            "disposition_verified": True,
         },
         "managed_session": _verified_teardown(),
     }
