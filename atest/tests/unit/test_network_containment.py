@@ -100,22 +100,92 @@ def test_conflict_detection_rejects_old_any_address_block(tmp_path: Path) -> Non
     assert [item["rule"]["name"] for item in conflicts] == ["old-block-outbound"]
 
 
+def test_primary_status_inactive_accepted_only_for_outbound_allow(
+    tmp_path: Path,
+) -> None:
+    executable = tmp_path / "winuae64.exe"
+    executable.write_bytes(b"winuae")
+    base = {
+        "present": True,
+        "unique": True,
+        "enabled": "True",
+        "protocol": "TCP",
+        "program": str(executable),
+        "local_port": ["Any"],
+        "remote_port": ["Any"],
+        "remote_address": ["127.0.0.1"],
+        "profile": "Any",
+        "primary_status": "Inactive",
+    }
+    outbound_allow = containment.RuleSpec(
+        name="out-allow",
+        direction="Outbound",
+        action="Allow",
+        protocol="TCP",
+        local_ports=("Any",),
+        remote_ports=("Any",),
+        remote_addresses=("127.0.0.1",),
+    )
+    inbound_allow = containment.RuleSpec(
+        name="in-allow",
+        direction="Inbound",
+        action="Allow",
+        protocol="TCP",
+        local_ports=("Any",),
+        remote_ports=("Any",),
+        remote_addresses=("127.0.0.1",),
+    )
+    outbound_block = containment.RuleSpec(
+        name="out-block",
+        direction="Outbound",
+        action="Block",
+        protocol="Any",
+        local_ports=("Any",),
+        remote_ports=("Any",),
+        remote_addresses=containment.NON_LOOPBACK_ADDRESSES,
+    )
+    assert containment._shape_problems(
+        {**base, "direction": "Outbound", "action": "Allow"},
+        outbound_allow,
+        program=executable,
+    ) == []
+    assert (
+        "primary status is 'Inactive'"
+        in containment._shape_problems(
+            {**base, "direction": "Inbound", "action": "Allow"},
+            inbound_allow,
+            program=executable,
+        )
+    )
+    assert (
+        "primary status is 'Inactive'"
+        in containment._shape_problems(
+            {
+                **base,
+                "direction": "Outbound",
+                "action": "Block",
+                "protocol": "Any",
+                "remote_address": list(containment.NON_LOOPBACK_ADDRESSES),
+            },
+            outbound_block,
+            program=executable,
+        )
+    )
+
+
 def test_installer_uses_nonloopback_scopes_and_transactional_rollback() -> None:
     script = (
         ATEST / "tools" / "install_ae_winuae_containment.ps1"
     ).read_text(encoding="utf-8")
-    assert (
-        'New-ContainedRule "block-nonloopback-in" "Inbound" "Block" "Any" '
-        "$nonLoopback"
-    ) in script
-    assert (
-        'New-ContainedRule "block-nonloopback-out" "Outbound" "Block" "Any" '
-        "$nonLoopback"
-    ) in script
+    assert 'New-ContainedRule -Name "block-nonloopback-in"' in script
+    assert 'New-ContainedRule -Name "block-nonloopback-out"' in script
+    assert "-RemoteAddress $nonLoopback" in script
     assert "Remove-TaggedRules" in script
     assert "all $tagPrefix-* rules were rolled back" in script
     assert '-like "$tagPrefix-*"' not in script
     assert "Start-Process" not in script
+    # Named parameters required: positional [string[]] args unroll in PowerShell.
+    assert "Named parameters required" in script
 
 
 def test_evidence_refuses_stale_and_mismatched_bindings(tmp_path: Path) -> None:
