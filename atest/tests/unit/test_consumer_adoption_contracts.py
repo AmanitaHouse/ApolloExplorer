@@ -92,6 +92,7 @@ def test_observe_termination_requires_all_ae_tasks_and_shell_absent_and_pmt_clos
         key="test-key",
         amigent_src=None,
         task_settle_seconds=0.0,
+        allow_unregistered_offline_test=True,
     )
     adapter.last_route = _FakeRoute()
     adapter._port_open = lambda _port: False  # type: ignore[method-assign]
@@ -366,6 +367,7 @@ def test_session_parent_removed_only_when_created_and_empty(tmp_path):
         key="k",
         durable_artefact_root=tmp_path,
         objective_authorised=True,
+        allow_unregistered_offline_test=True,
     )
     adapter.bind_lifecycle_run_context(
         run_id="r1",

@@ -4,7 +4,7 @@ ApolloExplorer-owned `atest/` directory. Consumes an **installed**
 `atestframework` package pinned to a specific reviewed commit; keeps suites,
 oracles, evidence and disposition **outside** the ATestFramework repository.
 
-## Bounds (ratified objective)
+## Bounds
 
 - Disposable AmigaOS before any physical ApolloOS (physical contact: **out of scope**).
 - No unrestricted EXEC; no hardcoded `ATestFramework/src` source-tree imports.
@@ -12,6 +12,9 @@ oracles, evidence and disposition **outside** the ATestFramework repository.
   `ae_application_lifecycle_adapter.py`).
 - Legacy `ae_disposable_lifecycle` (`ae_lifecycle_adapter.py` + `targets/disposable_lifecycle.json`)
   is **disabled** after run `b70adab4` rejection (retained as historical evidence only).
+- Historical `tools/run_ae_lifecycle_adoption.py` is retained as forensic
+  context, and run `289d6efd` remains unchanged evidence for the closed cold
+  objective.
 
 ## Quick start
 
@@ -23,10 +26,36 @@ python -m pip install -U pip
 python -m pip install "git+https://github.com/AmanitaHouse/ATestFramework.git@<PINNED_FRAMEWORK_COMMIT>"
 ```
 
-`<PINNED_FRAMEWORK_COMMIT>` is the full SHA in
-`tools/run_ae_lifecycle_adoption.py`; the harness refuses any other installation.
+For the current qualified objective, `<PINNED_FRAMEWORK_COMMIT>` is
+`201bb09e112199d9f064344958991da1d6e54079`, also enforced by
+`tools/run_ae_qualified_lifecycle.py`.
 
-## Running the disposable WinUAE adoption
+## Qualified lifecycle objective
+
+The current path is `tools/run_ae_qualified_lifecycle.py`: ADR-0015
+qualification and ApolloExplorer application observation run in one
+registered-target `ManagedSession`, with a sealed application-ready baseline.
+It does not close the boot Shell before the cold baseline and has no fixed-port
+or unregistered fallback.
+
+Host-only preflight (no emulator launch):
+
+```powershell
+python tools/run_ae_qualified_lifecycle.py preflight `
+  --amigent D:\Development\per\amigent\src `
+  --server artifacts\ApolloExplorerSrv `
+  --launcher artifacts\ae_lifecycle_launcher `
+  --expected-server-sha256 <64-hex> `
+  --expected-launcher-sha256 <64-hex> `
+  --out evidence\diagnostics\qualified-preflight.json
+```
+
+Add `--target <fresh-registration>` after the framework provisioner supports
+`APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE` and permits
+`ae_application_lifecycle`. See
+[`docs/ae-qualified-lifecycle-acceptance-plan.md`](docs/ae-qualified-lifecycle-acceptance-plan.md).
+
+## Historical disposable WinUAE adoption
 
 ```powershell
 $env:ATEST_WINUAE_EXE = "C:\path\to\winuae.exe"
