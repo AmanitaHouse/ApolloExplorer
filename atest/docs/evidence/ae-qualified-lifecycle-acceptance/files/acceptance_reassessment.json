@@ -5,6 +5,7 @@
   "live_write_once_preserved": true,
   "live_write_once_verdict_unchanged": true,
   "application_evidence_problems": [
+    "workspace parent ownership and release evidence is missing or inconsistent",
     "art-filesystem-b5685959d18838db ambiguous or inconsistent acquisition refused",
     "art-filesystem-cb5ed829fc4803f1 ambiguous or inconsistent acquisition refused"
   ],
@@ -17,6 +18,7 @@
     "reclaim_within_tolerance": false,
     "reclaim_delta_bytes": 176,
     "evidence_problems": [
+      "workspace parent ownership and release evidence is missing or inconsistent",
       "art-filesystem-b5685959d18838db ambiguous or inconsistent acquisition refused",
       "art-filesystem-cb5ed829fc4803f1 ambiguous or inconsistent acquisition refused"
     ]
