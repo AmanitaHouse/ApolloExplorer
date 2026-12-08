@@ -94,6 +94,46 @@ Leaving a test-owned emulator running requires explicit operator
 authorisation. Never start WinUAE by hand for adoption runs, and never use
 name-based kills (`Get-Process winuae | Stop-Process`, `taskkill /IM`).
 
+## RRC process-scoped network containment
+
+The resource reclamation runner requires fresh `contained_ready` evidence
+bound to the registered target, objective, WinUAE executable and digest, UAE
+config and digest, intended loopback endpoint, and the exact firewall policy.
+A free AE port alone is not containment.
+
+Installation and rollback require an operator-authorised elevated PowerShell;
+the scripts refuse and never attempt self-elevation. The narrow authorisation
+ask is one invocation affecting only the named
+`ATEST-AE-CONTAIN-<tag>-*` rules:
+
+```powershell
+# Explicit elevated operator action (transactional; removes the tag on failure)
+.\tools\install_ae_winuae_containment.ps1 -Action Install `
+  -ProgramPath "D:\Program Files\WinUAE\winuae64.exe" -Tag rrc `
+  -AmiGentPorts <registered-endpoint-port>
+
+# Non-elevated effective-policy verification; output is write-once
+.\tools\install_ae_winuae_containment.ps1 -Action Verify `
+  -ProgramPath "D:\Program Files\WinUAE\winuae64.exe" -Tag rrc `
+  -AmiGentPorts <registered-endpoint-port> -Target <registered-target> `
+  -UaeConfig <registered-uae-path> -EvidenceOut <fresh-evidence.json>
+
+# Explicit elevated operator action; removes only this tag
+.\tools\install_ae_winuae_containment.ps1 -Action Rollback -Tag rrc
+```
+
+Pass the fresh evidence to both RRC entry points with
+`--containment-evidence <fresh-evidence.json>`. `preflight` requires its
+`contained_ready` check for `live_launch_ready`; `run` independently checks
+the current effective policy immediately before `ManagedSession`, and the
+inner path polls it during each target-contacting stage.
+
+An optional controlled probe is provided as
+`tools/ae_containment_probe.cs`. Its build command is in the source header.
+Install the same rule shape for the compiled probe under `rrc-probe`, then
+pass `--probe-exe` to the Python verifier. It uses only loopback and an address
+assigned to the local host; it never probes a physical or external host.
+
 Or run stages individually:
 
 

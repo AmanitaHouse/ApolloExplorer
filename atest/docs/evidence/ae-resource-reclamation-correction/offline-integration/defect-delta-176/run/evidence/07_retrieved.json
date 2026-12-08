@@ -1,0 +1,129 @@
+{
+  "name": "retrieved",
+  "stage": 7,
+  "payload": {
+    "stdout": "AE_DIR=marker.txt,subdir",
+    "application_lifecycle": {
+      "startup": {
+        "completed": true,
+        "observer": "ae.application_lifecycle.offline",
+        "detail": "controlled launcher completion",
+        "adapter_claimed_ok": true
+      },
+      "readiness": {
+        "completed": true,
+        "observer": "ae.application_lifecycle.offline",
+        "detail": "controlled protocol handshake",
+        "adapter_claimed_ok": true
+      },
+      "execution": {
+        "completed": true,
+        "observer": "ae.application_lifecycle.offline",
+        "detail": "controlled DIR fixture matched",
+        "adapter_claimed_ok": true
+      },
+      "shutdown": {
+        "completed": true,
+        "observer": "ae.application_lifecycle.offline",
+        "detail": "PMT_SHUTDOWN_SERVER -> PMT_CLOSING; tasks exited; listener closed",
+        "adapter_claimed_ok": true
+      },
+      "reclamation": {
+        "completed": false,
+        "observer": "ae.application_lifecycle.offline",
+        "detail": "pending",
+        "adapter_claimed_ok": false
+      },
+      "target_health": {
+        "observed": true,
+        "healthy": true,
+        "software_failure_detected": false,
+        "software_failure_code": null,
+        "alert_text": "verified_healthy",
+        "observer": "ae.application_lifecycle.offline"
+      },
+      "termination": {
+        "observed": true,
+        "classification": "ORDERLY",
+        "listen_port_open": false,
+        "orderly_shutdown_acknowledged": true,
+        "observer": "ae.application_lifecycle.offline",
+        "detail": "ae_protocol_shutdown_observed"
+      },
+      "filesystem": {
+        "observed": true,
+        "owned_paths": [
+          "RAM:AEFixture",
+          "RAM:atest-ae",
+          "RAM:atest/ae-lifecycle/"
+        ],
+        "still_present": [
+          "RAM:AEFixture",
+          "RAM:atest-ae",
+          "RAM:atest/ae-lifecycle/"
+        ],
+        "observer": "ae.application_lifecycle.offline"
+      },
+      "resources": {
+        "observed": true,
+        "baseline_free_bytes": 9000000,
+        "final_free_bytes": 9000000,
+        "tolerance_bytes": 64,
+        "observer": "ae.application_lifecycle.offline"
+      },
+      "provenance": "observed",
+      "verification_stage": "execute",
+      "run_id": "467c58af-a086-4ae8-99a0-8a5693494297",
+      "objective_id": "APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION_OFFLINE",
+      "target_id": "apolloexplorer-qualified-application",
+      "session_id": "offline-ae-qualified-session",
+      "session_owned_paths": [
+        "RAM:AEFixture",
+        "RAM:atest-ae",
+        "RAM:atest/ae-lifecycle/"
+      ],
+      "observation_artefacts": [
+        {
+          "domain": "target_health",
+          "artefact_id": "art-target_health-4538e6a7747c2995",
+          "content_digest": "a5b7574d856371313370133cf89446be307d8966eaf4e8e1eb2e2f82110c8fff",
+          "captured_seq": 6
+        },
+        {
+          "domain": "process_termination",
+          "artefact_id": "art-process_termination-fecd22939811b3f7",
+          "content_digest": "07a1991fad62e0cb7eeea8be8a3bec05523475a1921c786028ab2d2521ca381f",
+          "captured_seq": 7
+        },
+        {
+          "domain": "filesystem",
+          "artefact_id": "art-filesystem-c1fef247a4864c15",
+          "content_digest": "ff303c2d2529acb4385d418d5754cc0df740ed4df8a5961c1d9f359caacd111f",
+          "captured_seq": 8
+        },
+        {
+          "domain": "resources",
+          "artefact_id": "art-resources-714f57dc798415a9",
+          "content_digest": "7802a244aee90211e5cba3ebfa3b97529990a21af8e57c38cc6216a434299442",
+          "captured_seq": 9
+        }
+      ],
+      "adapter_declared_success": true,
+      "notes": "ApolloExplorer server lifecycle on disposable WinUAE"
+    },
+    "baseline": {
+      "free_bytes": 9000000,
+      "paths": [
+        "RAM:AEFixture",
+        "RAM:AEFixture/marker.txt",
+        "RAM:AEFixture/subdir",
+        "RAM:atest-ae",
+        "RAM:atest-ae/ApolloExplorerSrv",
+        "RAM:atest/ae-lifecycle/",
+        "RAM:atest/ae-lifecycle/owned-marker"
+      ],
+      "environment": "workbench"
+    }
+  },
+  "note": ""
+}

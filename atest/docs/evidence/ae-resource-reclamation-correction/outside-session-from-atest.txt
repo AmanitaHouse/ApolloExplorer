@@ -1,0 +1,76 @@
+run_id=blocked-9e561bc1-a51a-456f-ad97-eb9205088d7b
+adapter=ae_application_lifecycle
+target_id=apolloexplorer-qualified-application
+machine_id=amigaos31-a4000-rrc-a
+evidence_dir=D:\Development\per\ATestFramework\.atestframework\host-state\independent-disposable\amigaos31-a4000-rrc-a\disposition\runs\blocked-9e561bc1-a51a-456f-ad97-eb9205088d7b
+{
+  "run_id": "blocked-9e561bc1-a51a-456f-ad97-eb9205088d7b",
+  "test_id": "apolloexplorer.qualified.application_lifecycle",
+  "target_id": "apolloexplorer-qualified-application",
+  "functional": "NOT_EXECUTED",
+  "infrastructure": "PREREQUISITE_BLOCKED",
+  "cleanup": "CLEANUP_NOT_REQUIRED",
+  "evidence_completeness": "NONE",
+  "stages": [
+    {
+      "stage": 1,
+      "name": "capability_and_prerequisite_checks",
+      "status": "failed",
+      "detail": "managed session verification failed for 'amigaos31-a4000-rrc-a': ATEST_MANAGED_SESSION_RECORD not set: run inside a managed session (for example tools/disposable_winuae_session.py run -- ...)"
+    },
+    {
+      "stage": 2,
+      "name": "resource_and_safety_checks",
+      "status": "skipped",
+      "detail": "blocked before adapter contact"
+    },
+    {
+      "stage": 3,
+      "name": "capture_initial_state",
+      "status": "skipped",
+      "detail": "blocked before adapter contact"
+    },
+    {
+      "stage": 4,
+      "name": "prepare_test_environment",
+      "status": "skipped",
+      "detail": "blocked before adapter contact"
+    },
+    {
+      "stage": 5,
+      "name": "execute_test",
+      "status": "skipped",
+      "detail": "blocked before adapter contact"
+    },
+    {
+      "stage": 6,
+      "name": "evaluate_assertions",
+      "status": "skipped",
+      "detail": "blocked before adapter contact"
+    },
+    {
+      "stage": 7,
+      "name": "retrieve_evidence",
+      "status": "skipped",
+      "detail": "blocked before adapter contact"
+    },
+    {
+      "stage": 8,
+      "name": "cleanup_and_verify",
+      "status": "skipped",
+      "detail": "blocked before adapter contact"
+    },
+    {
+      "stage": 9,
+      "name": "record_result",
+      "status": "skipped",
+      "detail": "blocked before adapter contact"
+    }
+  ],
+  "messages": [
+    "managed session verification failed for 'amigaos31-a4000-rrc-a': ATEST_MANAGED_SESSION_RECORD not set: run inside a managed session (for example tools/disposable_winuae_session.py run -- ...)"
+  ],
+  "tainted": false,
+  "taint_reason": "",
+  "disposition_persist_failed": false
+}

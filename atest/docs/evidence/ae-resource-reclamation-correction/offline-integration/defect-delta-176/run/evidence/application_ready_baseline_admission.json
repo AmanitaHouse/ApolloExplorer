@@ -1,0 +1,109 @@
+{
+  "schema": "atestframework.application_ready_baseline_admission.v1",
+  "application_run_id": "467c58af-a086-4ae8-99a0-8a5693494297",
+  "record": {
+    "schema": "atestframework.application_ready_baseline.v1",
+    "profile_id": "amigaos31-a4000-disposable-workbench-newshell-avail",
+    "reading": {
+      "total_free": 9000000,
+      "chip_free": 3000000,
+      "fast_free": 6000000
+    },
+    "cold_baseline": {
+      "total_free": 9000000,
+      "chip_free": 3000000,
+      "fast_free": 6000000
+    },
+    "observation_source": "fresh_live_reading",
+    "observed_at": "2026-12-08T04:22:35Z",
+    "qualification_evidence_id": "offline-ae-qualification:qualification",
+    "qualification_evidence_digest": "7668ce7d14b5e2f9bdbc7610313a0b01e16fe1f3aeceb49e80a28438d50882bf",
+    "established_once": true,
+    "invalidated": false,
+    "run_id": "offline-ae-qualification",
+    "objective_id": "APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION_OFFLINE",
+    "target_id": "offline-ae-qualified-machine",
+    "operating_system": "AmigaOS 3.1",
+    "route_id": "workbench-execute-command-newshell-avail-endshell",
+    "boot_id": "offline-ae-qualified-session",
+    "session_id": "offline-ae-qualified-session",
+    "content_digest": "8bb14196a8b8dc0cad1019e46c141cc5ddd6c091da9bfd32e9f7c25f45fa8d96"
+  },
+  "artefact": {
+    "artefact_id": "art-application_ready_baseline-afbfe7073210d0d0",
+    "content_digest": "2a6dc5810786e5cb97e9192e5478c56fb687ebc2573a1b1ddb42faf1fcf0e66e"
+  },
+  "live_baseline_admission": {
+    "schema": "atestframework.live_baseline_admission.v1",
+    "run_id": "467c58af-a086-4ae8-99a0-8a5693494297",
+    "target_id": "offline-ae-qualified-machine",
+    "session_id": "offline-ae-qualified-session",
+    "objective_id": "APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION_OFFLINE",
+    "free_bytes": 9000000,
+    "markers": {
+      "live_baseline_artefact_id": "art-baseline_observation-8d45a773f0ab0c7e",
+      "live_baseline_content_digest": "3899d847827c397fa1a8907c047ee4d9a5e9ba69ed9c1c37241680ebc32c04b8",
+      "live_baseline_observed_at_utc": "2026-12-08T04:22:35Z",
+      "live_baseline_observer": "sysinfo.total_free",
+      "live_baseline_provenance_source": "registered_disposable_current_run",
+      "live_baseline_provenance_tier": "observed",
+      "live_baseline_run_id": "467c58af-a086-4ae8-99a0-8a5693494297",
+      "live_baseline_session_id": "offline-ae-qualified-session",
+      "live_baseline_target_id": "offline-ae-qualified-machine",
+      "live_current_run_observation": true
+    }
+  },
+  "qualified_environment_admission": {
+    "schema": "atestframework.qualified_environment_admission.v1",
+    "profile_id": "amigaos31-a4000-disposable-workbench-newshell-avail",
+    "qualification_evidence": {
+      "schema": "atestframework.qualification_evidence.v1",
+      "evidence_id": "offline-ae-qualification:qualification",
+      "profile_id": "amigaos31-a4000-disposable-workbench-newshell-avail",
+      "initialisation": {
+        "verdict": "ACCEPT"
+      },
+      "qualification": {
+        "verdict": "ACCEPT"
+      },
+      "framework_resources": {
+        "verdict": "ACCEPT"
+      },
+      "invalidated": false,
+      "run_id": "offline-ae-qualification",
+      "objective_id": "APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION_OFFLINE",
+      "target_id": "offline-ae-qualified-machine",
+      "operating_system": "AmigaOS 3.1",
+      "route_id": "workbench-execute-command-newshell-avail-endshell",
+      "boot_id": "offline-ae-qualified-session",
+      "session_id": "offline-ae-qualified-session",
+      "content_digest": "7668ce7d14b5e2f9bdbc7610313a0b01e16fe1f3aeceb49e80a28438d50882bf"
+    },
+    "cold_baseline": {
+      "total_free": 9000000,
+      "chip_free": 3000000,
+      "fast_free": 6000000
+    },
+    "cold_baseline_provenance": {
+      "schema": "atestframework.live_baseline_admission.v1",
+      "run_id": "offline-ae-qualification",
+      "target_id": "offline-ae-qualified-machine",
+      "session_id": "offline-ae-qualified-session",
+      "objective_id": "APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION_OFFLINE",
+      "free_bytes": 9000000,
+      "markers": {
+        "live_baseline_artefact_id": "offline-qualification-baseline",
+        "live_baseline_content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "live_baseline_observed_at_utc": "2026-12-08T00:00:00Z",
+        "live_baseline_observer": "sysinfo.total_free",
+        "live_baseline_provenance_source": "registered_disposable_current_run",
+        "live_baseline_provenance_tier": "observed",
+        "live_baseline_run_id": "offline-ae-qualification",
+        "live_baseline_session_id": "offline-ae-qualified-session",
+        "live_baseline_target_id": "offline-ae-qualified-machine",
+        "live_current_run_observation": true
+      }
+    },
+    "content_digest": "d1795cd5738f99ec8cb054b69fff997bd9f13610d5ddf1a36ee76514a2483e4e"
+  }
+}

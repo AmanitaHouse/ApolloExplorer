@@ -29,6 +29,7 @@ if str(ATEST_ROOT) not in sys.path:
 import qualified_acceptance as acceptance  # noqa: E402
 from disposition_record import verify_registered_disposition_record  # noqa: E402
 from evidence_output import write_once_json  # noqa: E402
+from tools import ae_network_containment as containment  # noqa: E402
 
 # Merged ATestFramework main after PR #52 squash-merge.
 # Historical RRC Target A execution used 9bbc5ea87914285380ded6095df1f68f11548ed7.
@@ -60,6 +61,9 @@ DEFAULT_LAUNCHER_SHA256 = (
 )
 AE_PORT = 30302
 MAX_SESSION_SECONDS = 1800
+CONTAINMENT_MAX_AGE_SECONDS = 15 * 60
+CONTAINMENT_RECHECK_SECONDS = 2.0
+DEFAULT_CONTAINMENT_TAG = "rrc"
 
 REQUIRED_IMPORTS = (
     "atestframework",
@@ -253,6 +257,97 @@ def _check_imports() -> tuple[bool, dict[str, str]]:
     return ok, detail
 
 
+def _containment_gate(
+    *,
+    reg: Any,
+    evidence_path: Path | None,
+    tag: str,
+    phase: str,
+) -> dict[str, Any]:
+    """Revalidate the sealed evidence and current ActiveStore policy."""
+    detail: dict[str, Any] = {
+        "phase": phase,
+        "evidence_path": str(evidence_path.resolve()) if evidence_path else None,
+        "tag": tag,
+    }
+    if evidence_path is None or not evidence_path.is_file():
+        return {
+            **detail,
+            "ok": False,
+            "problems": ["contained_ready evidence is mandatory and was not found"],
+        }
+    try:
+        evidence = _json(evidence_path.read_text(encoding="utf-8"))
+        executable = Path(reg.emulator_exe)
+        config = Path(reg.config_path)
+        assessment = containment.assess_evidence(
+            evidence,
+            target=reg.machine_id,
+            executable=executable,
+            config=config,
+            endpoint_host=reg.endpoint_host,
+            endpoint_port=reg.endpoint_port,
+            tag=tag,
+            max_age_seconds=CONTAINMENT_MAX_AGE_SECONDS,
+        )
+        identity_problems: list[str] = []
+        executable_sha = (
+            _sha256(executable).lower() if executable.is_file() else None
+        )
+        config_sha = _sha256(config).lower() if config.is_file() else None
+        if executable_sha != reg.emulator_sha256.lower():
+            identity_problems.append(
+                "current WinUAE executable digest does not match registration"
+            )
+        if config_sha != reg.config_sha256.lower():
+            identity_problems.append(
+                "current UAE config digest does not match registration"
+            )
+        values = containment.parse_uae(config)
+        for key, expected in containment.REQUIRED_UAE.items():
+            if values.get(key, "").lower() != expected.lower():
+                identity_problems.append(
+                    f"UAE setting {key!r} is {values.get(key)!r}, "
+                    f"expected {expected!r}"
+                )
+        reg.find_objective_grant(OBJECTIVE_ID)
+        effective = containment.verify_effective_policy(
+            program=executable,
+            tag=tag,
+            amigent_ports=[reg.endpoint_port],
+        )
+        problems = [
+            *assessment.get("problems", []),
+            *identity_problems,
+            *effective.get("problems", []),
+        ]
+        return {
+            **detail,
+            "ok": not problems,
+            "problems": problems,
+            "evidence_assessment": assessment,
+            "effective_verification": effective,
+            "launch_binding": assessment.get("expected_launch_binding"),
+            "record_sha256": assessment.get("record_sha256"),
+            "registered_identity": {
+                "executable_path": reg.emulator_exe,
+                "executable_sha256": reg.emulator_sha256,
+                "config_path": reg.config_path,
+                "config_sha256": reg.config_sha256,
+                "endpoint_host": reg.endpoint_host,
+                "endpoint_port": reg.endpoint_port,
+            },
+        }
+    except Exception as exc:  # noqa: BLE001
+        return {
+            **detail,
+            "ok": False,
+            "problems": [
+                f"containment revalidation failed: {type(exc).__name__}: {exc}"
+            ],
+        }
+
+
 def run_preflight(args: argparse.Namespace) -> dict[str, Any]:
     """Host-only preflight. A missing target is reported without launching."""
     checks: list[dict[str, Any]] = []
@@ -283,6 +378,11 @@ def run_preflight(args: argparse.Namespace) -> dict[str, Any]:
     scope_ok = False
     outside_ok = False
     endpoint_ok = False
+    containment_ready = False
+    containment_detail: dict[str, Any] = {
+        "ok": False,
+        "problems": ["registered target is required before containment can bind"],
+    }
     if args.target:
         try:
             from atestframework.admit.disposable_registry import DisposableTargetRegistry
@@ -318,6 +418,17 @@ def run_preflight(args: argparse.Namespace) -> dict[str, Any]:
             scope_ok = True
             view = _platform.listener_view(reg.endpoint_port)
             endpoint_ok = view.complete and view.listener_count == 0
+            containment_detail = _containment_gate(
+                reg=reg,
+                evidence_path=(
+                    Path(args.containment_evidence)
+                    if args.containment_evidence
+                    else None
+                ),
+                tag=args.containment_tag,
+                phase="preflight",
+            )
+            containment_ready = containment_detail.get("ok") is True
             probe_dir = Path(args.out).resolve().parent
             probe_dir.mkdir(parents=True, exist_ok=True)
             probe_cfg = probe_dir / f".{Path(args.out).name}.outside-session.json"
@@ -354,6 +465,7 @@ def run_preflight(args: argparse.Namespace) -> dict[str, Any]:
     check("objective_scope", scope_ok, selected)
     check("outside_session_refusal", outside_ok, selected)
     check("registered_endpoint_isolation", endpoint_ok, selected)
+    check("contained_ready", containment_ready, containment_detail)
     host_checks = {
         "framework_pin_non_editable",
         "required_imports",
@@ -367,6 +479,7 @@ def run_preflight(args: argparse.Namespace) -> dict[str, Any]:
     live_ready = host_ready and all(row["passed"] for row in checks)
     report = {
         "schema": "apolloexplorer.qualified_lifecycle_preflight.v1",
+        "generated_at": containment.utc_now(),
         "objective_id": OBJECTIVE_ID,
         "framework_commit": PINNED_FRAMEWORK_COMMIT,
         "target": args.target,
@@ -374,6 +487,8 @@ def run_preflight(args: argparse.Namespace) -> dict[str, Any]:
         "checks": checks,
         "host_ready": host_ready,
         "live_launch_ready": live_ready,
+        "containment_binding": containment_detail.get("launch_binding"),
+        "containment_record_sha256": containment_detail.get("record_sha256"),
         "emulator_launched": False,
     }
     out = Path(args.out)
@@ -389,6 +504,100 @@ def _protected_digests(registry: Any, machine_ids: list[str]) -> dict[str, str]:
         path = registry.root / "targets" / f"{machine_id}.json"
         out[machine_id] = _sha256(path) if path.is_file() else ""
     return out
+
+
+def _monitor_summary(detail: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "phase": detail.get("phase"),
+        "ok": detail.get("ok") is True,
+        "problems": detail.get("problems") or [],
+        "record_sha256": detail.get("record_sha256"),
+    }
+
+
+def _run_atest_contained(
+    args: list[str],
+    *,
+    check_containment: Any,
+) -> tuple[subprocess.CompletedProcess[str], dict[str, Any]]:
+    """Run one in-session stage while polling the effective firewall policy."""
+    monitor: dict[str, Any] = {"checks": 0, "lost": False}
+
+    def observe() -> dict[str, Any]:
+        detail = check_containment()
+        monitor["checks"] += 1
+        summary = _monitor_summary(detail)
+        monitor.setdefault("first", summary)
+        monitor["last"] = summary
+        if not detail.get("ok"):
+            monitor["lost"] = True
+            monitor["loss"] = summary
+        return detail
+
+    initial = observe()
+    command = [sys.executable, "-m", "atestframework.cli", *args]
+    if not initial.get("ok"):
+        return (
+            subprocess.CompletedProcess(
+                command,
+                78,
+                "",
+                "containment was not effective before target-contacting stage",
+            ),
+            monitor,
+        )
+    process = subprocess.Popen(
+        command,
+        cwd=str(ATEST_ROOT),
+        env=_consumer_env(),
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    stdout = ""
+    stderr = ""
+    while True:
+        try:
+            stdout, stderr = process.communicate(
+                timeout=CONTAINMENT_RECHECK_SECONDS
+            )
+            break
+        except subprocess.TimeoutExpired:
+            current = observe()
+            if current.get("ok"):
+                continue
+            process.terminate()
+            try:
+                stdout, stderr = process.communicate(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                stdout, stderr = process.communicate()
+            return (
+                subprocess.CompletedProcess(
+                    command,
+                    78,
+                    stdout,
+                    (stderr or "")
+                    + "\ncontainment was lost during the managed session",
+                ),
+                monitor,
+            )
+    final = observe()
+    if not final.get("ok"):
+        return (
+            subprocess.CompletedProcess(
+                command,
+                78,
+                stdout,
+                (stderr or "")
+                + "\ncontainment was lost before stage completion was accepted",
+            ),
+            monitor,
+        )
+    return (
+        subprocess.CompletedProcess(command, process.returncode, stdout, stderr),
+        monitor,
+    )
 
 
 def _cmd_inner(args: argparse.Namespace) -> int:
@@ -410,6 +619,38 @@ def _cmd_inner(args: argparse.Namespace) -> int:
     inv = Path(args.invocation_dir)
     registry = DisposableTargetRegistry()
     reg = registry.load(args.target)
+    containment_phase = {"name": "inner-entry"}
+
+    def check_containment() -> dict[str, Any]:
+        return _containment_gate(
+            reg=reg,
+            evidence_path=Path(args.containment_evidence),
+            tag=args.containment_tag,
+            phase=containment_phase["name"],
+        )
+
+    initial_containment = check_containment()
+    if not initial_containment.get("ok"):
+        write_once_json(
+            inv / "inner-session-report.json",
+            {
+                "containment": {
+                    "entry": initial_containment,
+                    "continued_checks": 1,
+                    "lost": True,
+                },
+                "qualification": {
+                    "accepted": False,
+                    "contact_admitted": False,
+                    "application_contacted_when_blocked": False,
+                    "reason": (
+                        "effective containment was absent at managed-session "
+                        "entry; target contact refused"
+                    ),
+                },
+            },
+        )
+        return 78
     receipt = verify_live_session_target_admission(
         registry,
         machine_id=args.target,
@@ -425,9 +666,10 @@ def _cmd_inner(args: argparse.Namespace) -> int:
         target=args.target,
         amigent=Path(args.amigent),
     )
-    q_proc = _run_atest(
+    containment_phase["name"] = "qualification"
+    q_proc, q_monitor = _run_atest_contained(
         ["run", str(QUALIFICATION_SPEC), "--target-config", str(q_cfg)],
-        env=_consumer_env(),
+        check_containment=check_containment,
     )
     q_result = _json(q_proc.stdout)
     q_run_id = str(q_result.get("run_id") or "")
@@ -464,6 +706,11 @@ def _cmd_inner(args: argparse.Namespace) -> int:
         and after_q_rec_disp.value == "CLEAN"
     )
     report: dict[str, Any] = {
+        "containment": {
+            "entry": initial_containment,
+            "qualification_monitor": q_monitor,
+            "lost": q_monitor.get("lost") is True,
+        },
         "qualification": {
             "exit_code": q_proc.returncode,
             "stderr": q_proc.stderr.strip(),
@@ -516,9 +763,10 @@ def _cmd_inner(args: argparse.Namespace) -> int:
             launcher_sha256=args.expected_launcher_sha256,
             qualified_admission=admission_path,
         )
-        app_proc = _run_atest(
+        containment_phase["name"] = "application"
+        app_proc, app_monitor = _run_atest_contained(
             ["run", str(APPLICATION_SPEC), "--target-config", str(app_cfg)],
-            env=_consumer_env(),
+            check_containment=check_containment,
         )
         app_result = _json(app_proc.stdout)
         app_run_id = str(app_result.get("run_id") or "")
@@ -559,25 +807,66 @@ def _cmd_inner(args: argparse.Namespace) -> int:
             "contact_admission_disposition": admit_disp.value,
             "disposition_record": rec_detail,
         }
+        report["containment"]["application_monitor"] = app_monitor
+        report["containment"]["lost"] = (
+            report["containment"]["lost"] or app_monitor.get("lost") is True
+        )
+        if report["containment"]["lost"]:
+            report["qualification"]["accepted"] = False
+            report["qualification"]["evidence_problems"].append(
+                "effective network containment was lost during the managed session"
+            )
     write_once_json(inv / "inner-session-report.json", report)
-    return 0
+    return 78 if report["containment"]["lost"] else 0
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
     preflight = _json(Path(args.preflight).read_text(encoding="utf-8"))
+    checks = {
+        str(row.get("check")): row
+        for row in preflight.get("checks") or []
+        if isinstance(row, dict)
+    }
+    contained_check = checks.get("contained_ready") or {}
     if not (
         preflight.get("schema") == "apolloexplorer.qualified_lifecycle_preflight.v1"
         and preflight.get("objective_id") == OBJECTIVE_ID
         and preflight.get("framework_commit") == PINNED_FRAMEWORK_COMMIT
         and preflight.get("target") == args.target
         and preflight.get("live_launch_ready") is True
+        and contained_check.get("passed") is True
+        and isinstance(preflight.get("containment_binding"), dict)
+        and bool(preflight.get("containment_record_sha256"))
     ):
-        raise SystemExit("preflight does not authorise this live invocation")
+        raise SystemExit(
+            "preflight does not contain mandatory contained_ready authorisation "
+            "for this live invocation"
+        )
     registry_import = importlib.import_module(
         "atestframework.admit.disposable_registry"
     )
     registry = registry_import.DisposableTargetRegistry()
     reg = registry.load(args.target)
+    launch_containment = _containment_gate(
+        reg=reg,
+        evidence_path=Path(args.containment_evidence),
+        tag=args.containment_tag,
+        phase="immediately-before-managed-session",
+    )
+    if not launch_containment.get("ok"):
+        raise SystemExit(
+            "effective containment is not launch-ready: "
+            + "; ".join(launch_containment.get("problems") or ["unknown failure"])
+        )
+    if (
+        preflight.get("containment_binding")
+        != launch_containment.get("launch_binding")
+        or preflight.get("containment_record_sha256")
+        != launch_containment.get("record_sha256")
+    ):
+        raise SystemExit(
+            "containment evidence or binding changed after preflight; rerun preflight"
+        )
     summary_path = Path(args.summary)
     if summary_path.exists():
         raise SystemExit(f"refusing to overwrite {summary_path}")
@@ -615,6 +904,10 @@ def _cmd_run(args: argparse.Namespace) -> int:
             args.expected_server_sha256,
             "--expected-launcher-sha256",
             args.expected_launcher_sha256,
+            "--containment-evidence",
+            str(Path(args.containment_evidence).resolve()),
+            "--containment-tag",
+            args.containment_tag,
             "--invocation-dir",
             str(inv),
         ],
@@ -655,6 +948,10 @@ def _cmd_run(args: argparse.Namespace) -> int:
             "teardown_verified": bool(teardown.get("verified")) and endpoint_free,
         },
         **inner,
+        "containment": {
+            "launch_gate": launch_containment,
+            "inner": inner.get("containment") or {},
+        },
         "protected_records_before": protected_before,
         "protected_records_after": _protected_digests(registry, args.protected),
         "invocation_dir": inv.name,
@@ -688,6 +985,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.add_argument("--launcher", required=True)
         parser.add_argument("--expected-server-sha256", required=True)
         parser.add_argument("--expected-launcher-sha256", required=True)
+        parser.add_argument("--containment-evidence", required=True)
+        parser.add_argument("--containment-tag", required=True)
         parser.add_argument("--invocation-dir", required=True)
         return _cmd_inner(parser.parse_args(values))
     parser = argparse.ArgumentParser(description=__doc__)
@@ -699,6 +998,8 @@ def main(argv: list[str] | None = None) -> int:
     pre.add_argument("--launcher", default=str(DEFAULT_LAUNCHER))
     pre.add_argument("--expected-server-sha256", default=DEFAULT_SERVER_SHA256)
     pre.add_argument("--expected-launcher-sha256", default=DEFAULT_LAUNCHER_SHA256)
+    pre.add_argument("--containment-evidence")
+    pre.add_argument("--containment-tag", default=DEFAULT_CONTAINMENT_TAG)
     pre.add_argument("--out", required=True)
     run = sub.add_parser("run")
     run.add_argument("--target", required=True)
@@ -708,6 +1009,8 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--launcher", default=str(DEFAULT_LAUNCHER))
     run.add_argument("--expected-server-sha256", default=DEFAULT_SERVER_SHA256)
     run.add_argument("--expected-launcher-sha256", default=DEFAULT_LAUNCHER_SHA256)
+    run.add_argument("--containment-evidence", required=True)
+    run.add_argument("--containment-tag", default=DEFAULT_CONTAINMENT_TAG)
     run.add_argument("--summary", required=True)
     run.add_argument("--protected", action="append", default=[])
     args = parser.parse_args(values)

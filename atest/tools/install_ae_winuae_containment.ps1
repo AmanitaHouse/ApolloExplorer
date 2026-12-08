@@ -1,33 +1,221 @@
-# Requires elevation. Installs process-scoped Windows Firewall rules for WinUAE.
-# Bound to the ApolloExplorer RRC containment contract (ATEST-AE-CONTAIN-rrc-*).
+# Process-scoped ApolloExplorer containment: explicit install, verify and rollback.
+# The script never self-elevates. Install and Rollback refuse unless the operator
+# has explicitly opened an elevated PowerShell for that narrowly scoped action.
+[CmdletBinding()]
 param(
-    [string]$WinUaeExe = "D:\Program Files\WinUAE\winuae64.exe",
-    [int[]]$AmiGentPorts = @(16816, 16817)
+    [ValidateSet("Install", "Verify", "Rollback")]
+    [string]$Action = "Verify",
+    [Alias("WinUaeExe")]
+    [string]$ProgramPath = "D:\Program Files\WinUAE\winuae64.exe",
+    [string]$Tag = "rrc",
+    [int[]]$AmiGentPorts = @(),
+    [string]$Target,
+    [string]$UaeConfig,
+    [string]$EvidenceOut,
+    [string]$PythonCommand = "python"
 )
 
 $ErrorActionPreference = "Stop"
-$prefix = "ATEST-AE-CONTAIN-rrc"
-$ports = @(30302) + $AmiGentPorts | Select-Object -Unique
-$localPorts = ($ports -join ",")
+$rulePrefix = "ATEST-AE-CONTAIN"
+$loopback = @("127.0.0.1", "::1")
+# Exhaustive non-loopback ranges. Never replace these with RemoteAddress Any:
+# Windows Firewall explicit Block rules override the loopback Allow rules.
+$nonLoopback = @(
+    "0.0.0.0-126.255.255.255",
+    "128.0.0.0-255.255.255.255",
+    "::-::",
+    "::2-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"
+)
 
-foreach ($n in @(
-        "$prefix-allow-loopback-in",
-        "$prefix-block-inbound",
-        "$prefix-allow-loopback-out",
-        "$prefix-block-outbound"
-    )) {
-    Get-NetFirewallRule -DisplayName $n -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+if ($Tag -notmatch "^[A-Za-z0-9][A-Za-z0-9._-]{0,40}$") {
+    throw "Invalid Tag. Use 1..41 alphanumeric, dot, underscore or hyphen characters."
+}
+$tagPrefix = "$rulePrefix-$Tag"
+$ruleGroup = "$tagPrefix-rules"
+
+function Test-IsAdministrator {
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $principal = [Security.Principal.WindowsPrincipal]::new($identity)
+    return $principal.IsInRole(
+        [Security.Principal.WindowsBuiltInRole]::Administrator
+    )
 }
 
-New-NetFirewallRule -DisplayName "$prefix-allow-loopback-in" -Direction Inbound -Action Allow `
-    -Program $WinUaeExe -Protocol TCP -LocalPort $localPorts -RemoteAddress 127.0.0.1 `
-    -Profile Any -Enabled True | Out-Null
-New-NetFirewallRule -DisplayName "$prefix-block-inbound" -Direction Inbound -Action Block `
-    -Program $WinUaeExe -Protocol TCP -Profile Any -Enabled True | Out-Null
-New-NetFirewallRule -DisplayName "$prefix-allow-loopback-out" -Direction Outbound -Action Allow `
-    -Program $WinUaeExe -RemoteAddress 127.0.0.1 -Profile Any -Enabled True | Out-Null
-New-NetFirewallRule -DisplayName "$prefix-block-outbound" -Direction Outbound -Action Block `
-    -Program $WinUaeExe -Profile Any -Enabled True | Out-Null
+function Assert-ExplicitElevation([string]$RequestedAction) {
+    if (Test-IsAdministrator) {
+        return
+    }
+    if ($RequestedAction -eq "Rollback") {
+        $exactAsk = (
+            "with -Action Rollback -Tag '$Tag'. This removes only the " +
+            "$ruleGroup group and exact legacy names for that tag."
+        )
+    }
+    else {
+        $ports = if ($AmiGentPorts.Count) { $AmiGentPorts -join "," } else { "<endpoint-port>" }
+        $exactAsk = (
+            "with -Action $RequestedAction -ProgramPath '$ProgramPath' -Tag " +
+            "'$Tag' -AmiGentPorts $ports. This changes only the $ruleGroup group."
+        )
+    }
+    throw (
+        "Operator authorisation required: approve one elevated Windows PowerShell " +
+        "invocation of this script $exactAsk No elevation was attempted."
+    )
+}
 
-Write-Host "Installed $prefix rules for $WinUaeExe"
-Get-NetFirewallRule -DisplayName "$prefix*" | Format-Table DisplayName, Enabled, Direction, Action
+function Remove-TaggedRules {
+    $exactNames = @(
+        "$tagPrefix-allow-loopback-tcp-in",
+        "$tagPrefix-allow-loopback-discovery-udp-in",
+        "$tagPrefix-allow-loopback-tcp-out",
+        "$tagPrefix-allow-loopback-udp-out",
+        "$tagPrefix-block-nonloopback-in",
+        "$tagPrefix-block-nonloopback-out",
+        # Exact legacy names are cleaned up without matching a derived tag such
+        # as rrc-probe when rolling back rrc.
+        "$tagPrefix-allow-loopback-in",
+        "$tagPrefix-block-inbound",
+        "$tagPrefix-allow-loopback-out",
+        "$tagPrefix-block-outbound"
+    )
+    $rules = @(
+        Get-NetFirewallRule -PolicyStore PersistentStore -ErrorAction SilentlyContinue |
+            Where-Object {
+                $_.Group -eq $ruleGroup -or $_.DisplayName -in $exactNames
+            }
+    )
+    if ($rules.Count) {
+        $rules | Remove-NetFirewallRule -ErrorAction Stop
+    }
+}
+
+function New-ContainedRule(
+    [string]$Name,
+    [string]$Direction,
+    [string]$ActionValue,
+    [string]$Protocol,
+    [string[]]$RemoteAddress,
+    [string[]]$LocalPort = @("Any")
+) {
+    $parameters = @{
+        DisplayName = "$tagPrefix-$Name"
+        Group = $ruleGroup
+        Direction = $Direction
+        Action = $ActionValue
+        Program = $script:resolvedProgram
+        Protocol = $Protocol
+        RemoteAddress = $RemoteAddress
+        Profile = "Any"
+        Enabled = "True"
+        PolicyStore = "PersistentStore"
+    }
+    if ($LocalPort -notcontains "Any") {
+        $parameters.LocalPort = $LocalPort
+    }
+    New-NetFirewallRule @parameters | Out-Null
+}
+
+function Assert-CompleteActiveRuleSet {
+    $expectedNames = @(
+        "$tagPrefix-allow-loopback-tcp-in",
+        "$tagPrefix-allow-loopback-discovery-udp-in",
+        "$tagPrefix-allow-loopback-tcp-out",
+        "$tagPrefix-allow-loopback-udp-out",
+        "$tagPrefix-block-nonloopback-in",
+        "$tagPrefix-block-nonloopback-out"
+    )
+    foreach ($name in $expectedNames) {
+        $found = @(
+            Get-NetFirewallRule -PolicyStore ActiveStore -DisplayName $name `
+                -ErrorAction SilentlyContinue
+        )
+        if ($found.Count -ne 1) {
+            throw "Expected one effective ActiveStore rule '$name'; found $($found.Count)."
+        }
+        $application = Get-NetFirewallApplicationFilter `
+            -AssociatedNetFirewallRule $found[0]
+        if (
+            [IO.Path]::GetFullPath([string]$application.Program) -ne
+            [IO.Path]::GetFullPath($script:resolvedProgram)
+        ) {
+            throw "Effective rule '$name' is bound to the wrong executable."
+        }
+    }
+}
+
+if ($Action -eq "Rollback") {
+    Assert-ExplicitElevation "Rollback"
+    Remove-TaggedRules
+    Write-Host "Rolled back all $tagPrefix-* rules."
+    exit 0
+}
+
+if ($Action -eq "Verify") {
+    if (-not $Target -or -not $UaeConfig -or -not $EvidenceOut) {
+        throw "Verify requires -Target, -UaeConfig and -EvidenceOut."
+    }
+    if ($AmiGentPorts.Count -ne 1) {
+        throw "Verify requires exactly one registered AmiGent endpoint port."
+    }
+    $verifier = Join-Path $PSScriptRoot "verify_ae_network_isolation.py"
+    $arguments = @(
+        $verifier,
+        "--target", $Target,
+        "--uae", $UaeConfig,
+        "--winuae-exe", $ProgramPath,
+        "--tag", $Tag,
+        "--amigent-port", [string]$AmiGentPorts[0],
+        "--out", $EvidenceOut
+    )
+    & $PythonCommand @arguments
+    exit $LASTEXITCODE
+}
+
+Assert-ExplicitElevation "Install"
+if ($AmiGentPorts.Count -ne 1) {
+    throw "Install requires exactly one registered AmiGent endpoint port."
+}
+if (-not (Test-Path -LiteralPath $ProgramPath -PathType Leaf)) {
+    throw "ProgramPath is not a file: $ProgramPath"
+}
+$resolvedProgram = (Resolve-Path -LiteralPath $ProgramPath).Path
+$inboundTcpPorts = @("30302", [string]$AmiGentPorts[0]) |
+    Sort-Object -Unique
+
+try {
+    # A failed replacement leaves no ambiguous partial policy for this tag.
+    Remove-TaggedRules
+    New-ContainedRule "allow-loopback-tcp-in" "Inbound" "Allow" "TCP" `
+        $loopback $inboundTcpPorts
+    New-ContainedRule "allow-loopback-discovery-udp-in" "Inbound" "Allow" "UDP" `
+        $loopback @("30301")
+    New-ContainedRule "allow-loopback-tcp-out" "Outbound" "Allow" "TCP" $loopback
+    New-ContainedRule "allow-loopback-udp-out" "Outbound" "Allow" "UDP" $loopback
+    New-ContainedRule "block-nonloopback-in" "Inbound" "Block" "Any" $nonLoopback
+    New-ContainedRule "block-nonloopback-out" "Outbound" "Block" "Any" $nonLoopback
+    Assert-CompleteActiveRuleSet
+}
+catch {
+    $installError = $_
+    try {
+        Remove-TaggedRules
+    }
+    catch {
+        throw (
+            "Containment install failed and rollback also failed. Inspect only " +
+            "$tagPrefix-* rules before any launch. Install error: $installError; " +
+            "rollback error: $_"
+        )
+    }
+    throw (
+        "Containment install failed; all $tagPrefix-* rules were rolled back. " +
+        "No launch is authorised. Error: $installError"
+    )
+}
+
+$identity = Get-FileHash -LiteralPath $resolvedProgram -Algorithm SHA256
+Write-Host "Installed transactional $tagPrefix rules."
+Write-Host "Program: $resolvedProgram"
+Write-Host "SHA256: $($identity.Hash.ToLowerInvariant())"
+Write-Host "Run -Action Verify without elevation to produce launch-gate evidence."

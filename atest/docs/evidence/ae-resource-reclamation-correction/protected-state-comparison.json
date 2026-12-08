@@ -1,26 +1,97 @@
 {
-  "schema": "apolloexplorer.ae_rrc_protected_state_comparison.v1",
-  "generated_at": "2026-12-08T03:51:27Z",
+  "schema": "apolloexplorer.ae_rrc_protected_state_comparison.v2",
+  "generated_at": "2026-12-08T04:25:29Z",
   "contemporaneous_snapshot": {
     "path": ".atestframework/ae-rrc-preservation-before.json",
     "present": true,
     "recorded_at": "2026-12-08T02:46:26Z",
+    "snapshot_sha256": "026b7a105be7ed61b1e19b5234e7ec075c92a1a99c082029d7b0764f9f1b357b",
     "authority_matches_snapshot": true,
+    "authority_path": "C:\\Users\\drobo\\AppData\\Local\\ATestFramework\\host-admission-authority.json",
+    "authority_sha256_before": "d4fa3f88a2c62d2eff4c67940595014360d172f228aea225e36c4df782373577",
     "authority_sha256_now": "d4fa3f88a2c62d2eff4c67940595014360d172f228aea225e36c4df782373577"
   },
-  "comparison_kind": "retrospective_against_contemporaneous_snapshot",
+  "comparison_kind": "path_identified_before_after_digests",
   "registry_digest_mismatches": [],
   "disposition_digest_mismatches": [],
   "protected_ae1_unchanged": true,
-  "new_target_a_records": {
-    "registration_rrc_a": "65e269ae37c01e1a19ad8c5a31df66ff7950f07749e3e29d97c0fa4a69f49ad2",
-    "disposition_rrc_a": "f1385fc857d359594d9a6fa601fa7993b58b6b1a471727e27e447a993ba25cd2"
-  },
-  "tolerance_bytes_unchanged": 64,
   "protected_selected": {
+    "ae-1_registry_before": "d741e0d98924394e3d160d051931fd76e55c79048dc6c0be3cd412693b9e520e",
+    "ae-1_registry_after": "d741e0d98924394e3d160d051931fd76e55c79048dc6c0be3cd412693b9e520e",
     "ae-1_registry_unchanged": true,
+    "qualified-3_registry_before": "a6cbac35099a25e839624672a2f2200b6f0150eeaaaf9a9434960f4f67634901",
+    "qualified-3_registry_after": "a6cbac35099a25e839624672a2f2200b6f0150eeaaaf9a9434960f4f67634901",
     "qualified-3_registry_unchanged": true,
+    "ae-1_disposition_before": "18cfffcade815bb14563f52a14925c623ec986786408a06edb94ba3d4b47bbe0",
+    "ae-1_disposition_after": "18cfffcade815bb14563f52a14925c623ec986786408a06edb94ba3d4b47bbe0",
     "ae-1_disposition_unchanged": true,
+    "qualified-3_disposition_before": "dfd4d84b7af54c87acc84c0268bcf4f7313ed1628e9e266edd0479edb7934329",
+    "qualified-3_disposition_after": "dfd4d84b7af54c87acc84c0268bcf4f7313ed1628e9e266edd0479edb7934329",
     "qualified-3_disposition_unchanged": true
-  }
+  },
+  "new_target_a_records": {
+    "registration_rrc_a_path": ".atestframework\\host-state\\target-registry\\targets\\amigaos31-a4000-rrc-a.json",
+    "registration_rrc_a": "65e269ae37c01e1a19ad8c5a31df66ff7950f07749e3e29d97c0fa4a69f49ad2",
+    "disposition_rrc_a_path": ".atestframework\\host-state\\independent-disposable\\amigaos31-a4000-rrc-a\\disposition\\targets\\amigaos31-a4000-rrc-a.json",
+    "disposition_rrc_a": "f1385fc857d359594d9a6fa601fa7993b58b6b1a471727e27e447a993ba25cd2",
+    "present_in_before_snapshot": false
+  },
+  "new_registry_paths_since_snapshot": {
+    ".atestframework\\host-state\\target-registry\\targets\\amigaos31-a4000-rrc-a.json": "65e269ae37c01e1a19ad8c5a31df66ff7950f07749e3e29d97c0fa4a69f49ad2"
+  },
+  "new_disposition_paths_since_snapshot": {
+    ".atestframework\\host-state\\independent-disposable\\amigaos31-a4000-rrc-a\\disposition\\targets\\amigaos31-a4000-rrc-a.json": "f1385fc857d359594d9a6fa601fa7993b58b6b1a471727e27e447a993ba25cd2"
+  },
+  "release_tags": {
+    "before": {
+      "local": {
+        "v0.1.0rc1": {
+          "tag_object": "a2c483e91179c1c5607aca70dd207100da0602d1",
+          "peeled": "43efdd771319486e8be4b70942690a7b6ae0a4ec"
+        },
+        "v0.1.0rc2": {
+          "tag_object": "6c5259a9dea78f79c8f8662897d945ea7f602ea8",
+          "peeled": "468cf49deda5b11bc592c0d3a2207b1332f1b11c"
+        }
+      },
+      "remote": {
+        "refs/tags/v0.1.0rc1": "a2c483e91179c1c5607aca70dd207100da0602d1",
+        "refs/tags/v0.1.0rc1^{}": "43efdd771319486e8be4b70942690a7b6ae0a4ec",
+        "refs/tags/v0.1.0rc2": "6c5259a9dea78f79c8f8662897d945ea7f602ea8",
+        "refs/tags/v0.1.0rc2^{}": "468cf49deda5b11bc592c0d3a2207b1332f1b11c"
+      }
+    },
+    "after": {
+      "local": {
+        "v0.1.0rc1": {
+          "tag_object": "a2c483e91179c1c5607aca70dd207100da0602d1",
+          "peeled": "43efdd771319486e8be4b70942690a7b6ae0a4ec"
+        },
+        "v0.1.0rc2": {
+          "tag_object": "6c5259a9dea78f79c8f8662897d945ea7f602ea8",
+          "peeled": "468cf49deda5b11bc592c0d3a2207b1332f1b11c"
+        }
+      },
+      "remote": {
+        "refs/tags/v0.1.0rc1": "a2c483e91179c1c5607aca70dd207100da0602d1",
+        "refs/tags/v0.1.0rc1^{}": "43efdd771319486e8be4b70942690a7b6ae0a4ec",
+        "refs/tags/v0.1.0rc2": "6c5259a9dea78f79c8f8662897d945ea7f602ea8",
+        "refs/tags/v0.1.0rc2^{}": "468cf49deda5b11bc592c0d3a2207b1332f1b11c"
+      }
+    },
+    "unchanged": true
+  },
+  "historical_evidence_retained": {
+    "target_a_package": "atest/docs/evidence/ae-resource-reclamation-correction/target-a-package/",
+    "offline_reassessment": "atest/docs/evidence/ae-resource-reclamation-correction/target-a-offline-reassessment.json",
+    "offline_integration": "atest/docs/evidence/ae-resource-reclamation-correction/offline-integration/",
+    "original_verdict_rejected_preserved": true,
+    "offline_reassessment_defect_detection_accepted": true,
+    "measured_delta_bytes": 176,
+    "disposition_tainted_preserved": true
+  },
+  "tolerance_bytes_unchanged": true,
+  "winuae_process_count": 0,
+  "no_historical_recovery_or_hold_clearance": true,
+  "no_authority_reestablishment": true
 }

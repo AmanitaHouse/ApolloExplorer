@@ -1,0 +1,20 @@
+{
+  "schema": "atestframework.live_baseline_admission.v1",
+  "run_id": "6cadda22-86b6-42fb-8e8c-5c3a33ab5ba9",
+  "target_id": "offline-ae-qualified-machine",
+  "session_id": "offline-ae-qualified-session",
+  "objective_id": "APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION_OFFLINE",
+  "free_bytes": 9000000,
+  "markers": {
+    "live_baseline_artefact_id": "art-baseline_observation-20e3549d9f31ce45",
+    "live_baseline_content_digest": "9ee0658511d15c6b85fc88d036a98bf9986ea552d4fe92a381eba35d1962ab83",
+    "live_baseline_observed_at_utc": "2026-12-08T04:22:35Z",
+    "live_baseline_observer": "sysinfo.total_free",
+    "live_baseline_provenance_source": "registered_disposable_current_run",
+    "live_baseline_provenance_tier": "observed",
+    "live_baseline_run_id": "6cadda22-86b6-42fb-8e8c-5c3a33ab5ba9",
+    "live_baseline_session_id": "offline-ae-qualified-session",
+    "live_baseline_target_id": "offline-ae-qualified-machine",
+    "live_current_run_observation": true
+  }
+}

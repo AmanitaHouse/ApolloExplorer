@@ -1,0 +1,10 @@
+{
+  "run_id": "467c58af-a086-4ae8-99a0-8a5693494297",
+  "target_id": "offline-ae-qualified-machine",
+  "test_id": "apolloexplorer.qualified.application_lifecycle",
+  "started_at": "2026-12-08T04:22:35.815154+00:00",
+  "status": "completed",
+  "pid": 57264,
+  "holder": "active",
+  "completed_at": "2026-12-08T04:22:35.929531+00:00"
+}
