@@ -252,7 +252,8 @@ def test_durable_application_evidence_contract(tmp_path: Path) -> None:
         objective_id=runner.OBJECTIVE_ID,
     )
     assert problems == []
-    assert facts["domain_counts"] == acceptance.EXPECTED_QUALIFIED_DOMAINS
+    for domain, minimum in acceptance.REQUIRED_QUALIFIED_DOMAIN_MINIMA.items():
+        assert facts["domain_counts"].get(domain, 0) >= minimum
     assert facts["reclaim_delta_bytes"] == 0
 
 

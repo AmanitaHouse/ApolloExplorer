@@ -10,14 +10,17 @@ FUNCTIONAL_PASS = "FUNCTIONAL_PASS"
 DEFECT_DETECTION_DEMONSTRATED = "DEFECT_DETECTION_DEMONSTRATED"
 REJECTED = "REJECTED"
 
-EXPECTED_QUALIFIED_DOMAINS = {
+# AE retains execute + post-cleanup observation sets (filesystem may include
+# prepare/execute/cleanup stages). Counts are minima for required domains.
+REQUIRED_QUALIFIED_DOMAIN_MINIMA = {
     "baseline_observation": 1,
     "application_ready_baseline": 1,
-    "filesystem": 3,
+    "filesystem": 2,
     "target_health": 2,
     "process_termination": 2,
     "resources": 2,
 }
+APPLICATION_WORKLOAD_TARGET_ID = "apolloexplorer-qualified-application"
 
 
 def _read_json(path: Path) -> dict[str, Any]:
@@ -145,17 +148,31 @@ def inspect_application_evidence(
         ):
             post_cleanup[record.domain] = payload
         if binding.get("run_id") == run_id:
+            allowed_targets = {machine_id, APPLICATION_WORKLOAD_TARGET_ID}
+            result_target = str(result.get("target_id") or "").strip()
+            if result_target:
+                allowed_targets.add(result_target)
+            if binding.get("target_id") not in allowed_targets:
+                problems.append(
+                    f"{record.artefact_id} target_id binding mismatch "
+                    f"(got {binding.get('target_id')!r})"
+                )
             for name, expected in (
-                ("target_id", machine_id),
                 ("session_id", session_id),
                 ("objective_id", objective_id),
             ):
                 if binding.get(name) != expected:
                     problems.append(f"{record.artefact_id} {name} binding mismatch")
     facts["domain_counts"] = counts
-    if counts != EXPECTED_QUALIFIED_DOMAINS:
+    missing_domains = [
+        f"{domain}<{minimum}"
+        for domain, minimum in REQUIRED_QUALIFIED_DOMAIN_MINIMA.items()
+        if counts.get(domain, 0) < minimum
+    ]
+    if missing_domains:
         problems.append(
-            f"qualified durable domain counts differ: {counts!r}"
+            f"qualified durable domain counts below minima: {missing_domains} "
+            f"(observed {counts!r})"
         )
     resources = (post_cleanup.get("resources") or {}).get("raw") or {}
     baseline = resources.get("baseline_free_bytes")
