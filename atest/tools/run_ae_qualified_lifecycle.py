@@ -31,7 +31,7 @@ from evidence_output import write_once_json  # noqa: E402
 
 # Merged main after ATestFramework PR #51 + #50 squash-merges.
 # Historical live run 235c6bf4 used e05575f25bdce78c28340e94e3c2e1079c0192de.
-PINNED_FRAMEWORK_COMMIT = "42fdcdf52993885b1658d06f528a4951c5e5b0c7"
+PINNED_FRAMEWORK_COMMIT = "9bbc5ea87914285380ded6095df1f68f11548ed7"
 HISTORICAL_LIVE_FRAMEWORK_COMMIT = "e05575f25bdce78c28340e94e3c2e1079c0192de"
 PINNED_FRAMEWORK_REPOSITORY = "https://github.com/AmanitaHouse/ATestFramework"
 OBJECTIVE_ID = "APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE"

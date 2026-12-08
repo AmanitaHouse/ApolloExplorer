@@ -5,7 +5,7 @@ description = "ApolloExplorer independent consumer of ATestFramework (ADR-0013)"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-  "atestframework @ git+https://github.com/AmanitaHouse/ATestFramework.git@42fdcdf52993885b1658d06f528a4951c5e5b0c7",
+  "atestframework @ git+https://github.com/AmanitaHouse/ATestFramework.git@9bbc5ea87914285380ded6095df1f68f11548ed7",
 ]
 
 [project.optional-dependencies]

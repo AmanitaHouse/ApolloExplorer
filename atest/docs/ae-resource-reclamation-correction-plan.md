@@ -29,7 +29,8 @@ Historical `12b837d0…` remains untouched.
 
 ## Held constant
 
-Framework pin, consumer code, OS image, ADR-0015 qualification profile,
+Framework pin `9bbc5ea87914285380ded6095df1f68f11548ed7` (ATestFramework
+PR #52 head), consumer code, OS image, ADR-0015 qualification profile,
 NOICON lifecycle workload, network containment model, application-ready
 measurement boundary, and 64-byte reclaim tolerance.
 

@@ -29,9 +29,10 @@ if str(ATEST_ROOT) not in sys.path:
 import qualified_acceptance as acceptance  # noqa: E402
 from evidence_output import write_once_json  # noqa: E402
 
-# Merged main after ATestFramework PR #51 + #50 squash-merges.
-# Historical live run 235c6bf4 used e05575f25bdce78c28340e94e3c2e1079c0192de.
-PINNED_FRAMEWORK_COMMIT = "42fdcdf52993885b1658d06f528a4951c5e5b0c7"
+# ATestFramework PR #52 head (narrow RRC objective grant). Package runtime
+# matches main `42fdcdf`; grant lives in the provision tool. Historical live
+# run 235c6bf4 used e05575f25bdce78c28340e94e3c2e1079c0192de.
+PINNED_FRAMEWORK_COMMIT = "9bbc5ea87914285380ded6095df1f68f11548ed7"
 HISTORICAL_LIVE_FRAMEWORK_COMMIT = "e05575f25bdce78c28340e94e3c2e1079c0192de"
 PINNED_FRAMEWORK_REPOSITORY = "https://github.com/AmanitaHouse/ATestFramework"
 OBJECTIVE_ID = "APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION"
