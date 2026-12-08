@@ -4,7 +4,10 @@ Status: **implemented offline; live execution not yet provisioned**
 
 Objective: `APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE`
 
-Framework pin: `201bb09e112199d9f064344958991da1d6e54079`
+Framework pin: `e05575f25bdce78c28340e94e3c2e1079c0192de`
+(ATestFramework PR #51 head: merged PR #49 tree plus the narrow
+`APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE` / `ae_application_lifecycle`
+admission allowlist.)
 
 ## Scope and invariants
 
@@ -33,19 +36,14 @@ clearance or retrospective reclassification. Historical run `289d6efd`
 
 ## Admission and framework dependency
 
-ATestFramework merged main at the pinned revision does **not** yet:
-
-1. include `APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE` in
-   `QUALIFIED_APPLICATION_LIFECYCLE_OBJECTIVES`; or
-2. add `ae_application_lifecycle` to the provisioner's
-   `permitted_adapters`.
-
-A framework extension is therefore required before provisioning. The fresh
-registration must grant both `disposable_lifecycle` and
-`ae_application_lifecycle`, and its objective grant must include the existing
-qualification/application capabilities, operations and 64-byte tolerance.
+ATestFramework PR #51 (`e05575f`) supplies the narrow reusable admission
+extension: the objective is included in
+`QUALIFIED_APPLICATION_LIFECYCLE_OBJECTIVES`, and fresh targets under that
+objective permit both `disposable_lifecycle` and `ae_application_lifecycle`.
 The consumer preflight checks both adapters and both specifications against
-that grant and fails closed.
+that grant and fails closed. PR #51 must remain unmerged until operator
+authorisation; live execution installs that reviewed head as a non-editable
+package.
 
 Although `DisposableTargetRegistry.register(..., allow_update=True)` supports
 updates to a CLEAN registration, this consumer does not automatically rewrite
@@ -59,8 +57,8 @@ atomic path and avoids turning consumer execution into an authority mutation.
 3. Run preflight without `--target`; this checks framework provenance,
    imports, AmiGent source, binary identities and TCP 30302 isolation without
    launching an emulator.
-4. After the framework extension is merged, provision one fresh target for
-   this exact objective.
+4. After the framework admission allowlist is installed (PR #51 head),
+   provision one fresh target for this exact objective.
 5. Run registered-target preflight. It additionally checks the adapter
    allowlist, objective scope, outside-session refusal and endpoint isolation.
 6. Run the workflow. `session.cli run` owns the one boot. Qualification runs

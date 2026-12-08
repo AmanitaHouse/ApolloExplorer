@@ -4,7 +4,7 @@ Objective: `APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE`
 
 Status: **OFFLINE_READY / LIVE_BLOCKED**
 
-- Framework revision: `201bb09e112199d9f064344958991da1d6e54079`
+- Framework revision: `e05575f25bdce78c28340e94e3c2e1079c0192de` (PR #51 allowlist on PR #49 tree)
 - ApolloExplorer product revision: `d6b85835022412310aa33d293f4f7ea6f3f0e0c8`
 - Product source changed: **no**
 - Fresh target provisioned: **no**

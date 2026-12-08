@@ -29,7 +29,8 @@ if str(ATEST_ROOT) not in sys.path:
 import qualified_acceptance as acceptance  # noqa: E402
 from evidence_output import write_once_json  # noqa: E402
 
-PINNED_FRAMEWORK_COMMIT = "201bb09e112199d9f064344958991da1d6e54079"
+# Merged PR #49 tree plus the narrow AE admission allowlist (ATestFramework PR #51).
+PINNED_FRAMEWORK_COMMIT = "e05575f25bdce78c28340e94e3c2e1079c0192de"
 PINNED_FRAMEWORK_REPOSITORY = "https://github.com/AmanitaHouse/ATestFramework"
 OBJECTIVE_ID = "APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE"
 QUALIFICATION_PLAN = "Q-amigaos31-a4000-workbench-newshell"
