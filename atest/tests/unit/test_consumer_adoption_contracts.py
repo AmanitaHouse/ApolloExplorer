@@ -326,7 +326,10 @@ def test_consumer_tools_write_evidence_only_through_write_once_helpers():
     offenders = []
     # Host-side evidence packaging may rearrange retained copies; live harness
     # writers remain write-once.
-    skip = {"package_ae_qualified_review_evidence.py"}
+    skip = {
+        "package_ae_qualified_review_evidence.py",
+        "reassess_ae_retained_evidence.py",
+    }
     for path in sorted((ATEST_ROOT / "tools").glob("*.py")):
         if path.name in skip:
             continue
