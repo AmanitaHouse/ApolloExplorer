@@ -1,0 +1,9 @@
+{
+  "adapter": "disposable_lifecycle",
+  "target_id": "apolloexplorer-environment-qualification",
+  "registered_target": "amigaos31-a4000-rrc-a",
+  "extensions": [],
+  "adapter_options": {
+    "amigent_src": "D:\\Development\\per\\amigent\\src"
+  }
+}

@@ -51,3 +51,23 @@ If the correction resolves reclaim relative to the control under the unchanged
 contract, prepare a focused upstream contribution against
 `WDrijver/ApolloExplorer` and return it for operator authorisation before
 submission (no draft PR without authorisation).
+
+## Target A result (executed 2026-12-08; stop before Target B)
+
+| Item | Value |
+| --- | --- |
+| Target | `amigaos31-a4000-rrc-a` :16816 |
+| Session | `disposable-amigaos31-a4000-rrc-a-0117f0b279d4` `COMPLETED_TEARDOWN_VERIFIED` |
+| Binary | control `a0a164b7…` (`d6b8583`) |
+| Framework pin | `9bbc5ea` |
+| Qualification | PASS / CLEAN |
+| Application run | `2bc72b2c-…` Stage 8 reclaim **FAIL Δ176** |
+| Disposition | TAINTED |
+| Acceptance | **REJECTED** (workspace parent ownership/release evidence missing or inconsistent) |
+| Protected records | unchanged (`ae-1`, `qualified-3`) |
+
+Decision branch applied: evidence-integrity / ownership failure on Target A
+**stops** the objective. Target B was **not** provisioned or launched (must not
+be consumed as a retry). Control+corrected-consumer still exhibits the
+historical 176-byte reclaim shortfall; FreeArgs attribution remains
+**unmeasured** under this objective.

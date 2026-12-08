@@ -1,0 +1,62 @@
+{
+  "machine_id": "amigaos31-a4000-rrc-a",
+  "objective_id": "APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION",
+  "session_id": "disposable-amigaos31-a4000-rrc-a-0117f0b279d4",
+  "endpoint": {
+    "host": "127.0.0.1",
+    "port": 16816
+  },
+  "command": [
+    "d:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Scripts\\python.exe",
+    "D:\\Development\\per\\ApolloExplorer\\atest\\tools\\run_ae_resource_reclamation_correction.py",
+    "_inner",
+    "--target",
+    "amigaos31-a4000-rrc-a",
+    "--amigent",
+    "D:\\Development\\per\\amigent\\src",
+    "--server",
+    "D:\\Development\\per\\ApolloExplorer\\atest\\artifacts\\builds\\d6b8583-a0a164b7571c\\ApolloExplorerSrv",
+    "--launcher",
+    "D:\\Development\\per\\ApolloExplorer\\atest\\artifacts\\ae_lifecycle_launcher",
+    "--expected-server-sha256",
+    "a0a164b7571c8f3c8c2c22e845d1674afe79b7e82c2f63f02131a1667412fb4f",
+    "--expected-launcher-sha256",
+    "ac5956afad504efc1161c83a1c52342f4d76bb92ee301c9feffa5af48a733088",
+    "--invocation-dir",
+    "D:\\Development\\per\\ApolloExplorer\\atest\\docs\\evidence\\ae-resource-reclamation-correction\\invocations\\a926ab6ccf7e4036b1024d3de4e96a01"
+  ],
+  "session_record": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\sessions\\disposable-amigaos31-a4000-rrc-a-0117f0b279d4.json",
+  "reaped_orphans": [],
+  "process_verification": {
+    "ok": true,
+    "pid": 53228,
+    "creation_token": "win:134411723133597842",
+    "detail": "verified pid=53228 config=D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-rrc-a\\amigaos31-a4000-rrc-a.uae"
+  },
+  "teardown": {
+    "session_id": "disposable-amigaos31-a4000-rrc-a-0117f0b279d4",
+    "reason": "completed",
+    "verified": true,
+    "pid": 53228,
+    "graceful_method": "window_close",
+    "graceful_result": "wm_close_posted",
+    "forced": false,
+    "force_result": "",
+    "exit_code": 0,
+    "process_gone": true,
+    "descendants_gone": true,
+    "endpoint": {
+      "host": "127.0.0.1",
+      "port": 16816
+    },
+    "endpoint_released": true,
+    "endpoint_listeners_after": [],
+    "errors": [],
+    "record_persisted": true,
+    "record_errors": [],
+    "started_at": "2026-12-08T03:03:06.209176+00:00",
+    "finished_at": "2026-12-08T03:03:07.046925+00:00"
+  },
+  "command_rc": 0,
+  "status": "COMPLETED_TEARDOWN_VERIFIED"
+}
