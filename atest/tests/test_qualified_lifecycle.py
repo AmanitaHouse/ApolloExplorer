@@ -314,6 +314,80 @@ def test_functional_pass_requires_measured_reclaim_within_tolerance() -> None:
     assert acceptance.assess(bad)["verdict"] == acceptance.REJECTED
 
 
+def test_defect_detection_requires_valid_excess_measurement_not_reclaim_wording() -> None:
+    stages = [
+        {
+            "stage": n,
+            "name": f"s{n}",
+            "status": "failed" if n == 8 else "completed",
+            "detail": "",
+        }
+        for n in range(1, 10)
+    ]
+    base = {
+        "qualification": {
+            "accepted": True,
+            "disposition_verified": True,
+            "evidence_problems": [],
+            "application_contacted_when_blocked": False,
+        },
+        "application": {
+            "result": {
+                "functional": "FAIL",
+                "infrastructure": "COMPLETED",
+                "cleanup": "CLEANUP_FAILED",
+                "tainted": True,
+                "evidence_completeness": "COMPLETE",
+                "taint_reason": "reclaim delta exceeded tolerance",
+                "stages": stages,
+            },
+            "evidence": {
+                "reclaim_delta_bytes": 176,
+                "reclaim_baseline_free_bytes": 1000,
+                "reclaim_final_free_bytes": 824,
+                "non_reclaim_evidence_problems": [],
+            },
+            "evidence_problems": [],
+            "disposition_after": "TAINTED",
+            "disposition_verified": True,
+        },
+        "managed_session": _verified_teardown(),
+    }
+    assert (
+        acceptance.assess(base)["verdict"]
+        == acceptance.DEFECT_DETECTION_DEMONSTRATED
+    )
+    # Arbitrary evidence errors that merely mention reclaim/free_bytes are REJECTED.
+    wording = json.loads(json.dumps(base))
+    wording["application"]["evidence_problems"] = [
+        "filesystem reclaim path free_bytes observation malformed"
+    ]
+    wording["application"]["evidence"]["non_reclaim_evidence_problems"] = [
+        "filesystem reclaim path free_bytes observation malformed"
+    ]
+    assert acceptance.assess(wording)["verdict"] == acceptance.REJECTED
+    missing = json.loads(json.dumps(base))
+    missing["application"]["evidence"] = {
+        "reclaim_delta_bytes": None,
+        "non_reclaim_evidence_problems": [],
+    }
+    missing["application"]["evidence_problems"] = [
+        "post-cleanup reclaim measurement is missing"
+    ]
+    assert acceptance.assess(missing)["verdict"] == acceptance.REJECTED
+    inconsistent = json.loads(json.dumps(base))
+    inconsistent["application"]["evidence"] = {
+        "reclaim_delta_bytes": 176,
+        "reclaim_baseline_free_bytes": 1000,
+        "reclaim_final_free_bytes": 900,
+        "non_reclaim_evidence_problems": [],
+    }
+    inconsistent["application"]["evidence_problems"] = [
+        "post-cleanup reclaim measurement is inconsistent"
+    ]
+    assert acceptance.assess(inconsistent)["verdict"] == acceptance.REJECTED
+
+
 def test_foreign_run_artefacts_are_refused(tmp_path: Path) -> None:
     from atestframework.lifecycle.durable_artefacts import DurableRetainedArtefactStore
 

@@ -1,0 +1,24 @@
+{
+  "schema": "apolloexplorer.build_identity.v1",
+  "binary_name": "ApolloExplorerSrv",
+  "objective_id": "APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION",
+  "role": "correction",
+  "product_source_base_commit": "d6b85835022412310aa33d293f4f7ea6f3f0e0c8",
+  "product_diff_scope": "Amiga/ApolloExplorerServerAmiga.c::readArguments FreeArgs reachability only",
+  "makefile": "Amiga/Makefile",
+  "built_at": "2026-12-08T02:51:08Z",
+  "size_bytes": 37248,
+  "sha256": "9427c6663d494890530ace72c89bff039948064ef65d8eb6f87d0eeca0fecb3f",
+  "artifact_path": "atest/artifacts/builds/freeargs-correction/ApolloExplorerSrv",
+  "control_reference_sha256": "a0a164b7571c8f3c8c2c22e845d1674afe79b7e82c2f63f02131a1667412fb4f",
+  "control_rebuild_sha256": "a0a164b7571c8f3c8c2c22e845d1674afe79b7e82c2f63f02131a1667412fb4f",
+  "control_rebuild_matches_reference": true,
+  "historical_289d6efd_sha256": "12b837d0d83ad696153d9714e86e862e0ddc4be9676b305d966bcc26509d929d",
+  "replaced_historical_or_control_binary": false,
+  "toolchain": {
+    "prefix": "/home/ami/ApolloCrossDev/Compilers/GCC-6.50-Dev",
+    "compiler": "m68k-amigaos-gcc (GCC) 6.5.0b 240104120137",
+    "dumpversion": "6.5.0b",
+    "cflags": "-O2 -m68040 -m68881 -ffast-math -fomit-frame-pointer -noixemul"
+  }
+}

@@ -704,14 +704,33 @@ def assess(summary: dict[str, Any]) -> dict[str, Any]:
         if value
     )
     non_reclaim_problems = list(evidence.get("non_reclaim_evidence_problems") or ())
-    # If inspect didn't populate the split, treat all evidence problems as blocking
-    # except pure reclaim delta complaints already encoded in result cleanup.
+    # If inspect did not classify problems, every evidence problem is blocking.
+    # Do not treat arbitrary strings containing "reclaim" / "free_bytes" as a
+    # reclamation-only failure: missing, inconsistent or malformed measurement
+    # evidence must remain REJECTED.
     if "non_reclaim_evidence_problems" not in evidence:
-        non_reclaim_problems = [
-            p
-            for p in (application.get("evidence_problems") or ())
-            if "reclaim" not in p.lower()
-        ]
+        non_reclaim_problems = list(application.get("evidence_problems") or ())
+
+    measurement_complete = (
+        isinstance(delta, int)
+        and isinstance(evidence.get("reclaim_baseline_free_bytes"), int)
+        and isinstance(evidence.get("reclaim_final_free_bytes"), int)
+        and delta
+        == abs(
+            int(evidence["reclaim_baseline_free_bytes"])
+            - int(evidence["reclaim_final_free_bytes"])
+        )
+    )
+    # When nested measurement fields are omitted, a sole integer delta from a
+    # complete inspect() pass is still a valid excess measurement.
+    if (
+        isinstance(delta, int)
+        and "reclaim_baseline_free_bytes" not in evidence
+        and "reclaim_final_free_bytes" not in evidence
+        and not problems
+        and not non_reclaim_problems
+    ):
+        measurement_complete = True
 
     functional_pass_core = (
         qualified
@@ -736,6 +755,7 @@ def assess(summary: dict[str, Any]) -> dict[str, Any]:
         qualified
         and dispositions_verified
         and teardown
+        and not problems
         and not non_reclaim_problems
         and infrastructure_ok
         and stages_functional
@@ -747,10 +767,9 @@ def assess(summary: dict[str, Any]) -> dict[str, Any]:
         and result.get("tainted") is True
         and application.get("disposition_after") == "TAINTED"
         and stage8 == "failed"
+        and measurement_complete
         and isinstance(delta, int)
         and delta > RECLAIM_TOLERANCE_BYTES
-        # Evidence problems, if any, must be solely reclaim-related.
-        and all("reclaim" in p.lower() or "free_bytes" in p.lower() for p in problems)
     )
 
     verdict = (

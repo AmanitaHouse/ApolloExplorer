@@ -1,9 +1,8 @@
 # Proposal: `APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION`
 
-Status: **proposal only** — not authorised for product-source modification or
-live re-test under the current instruction. The two-target comparison below is
-**not** authorised for live execution until the operator explicitly authorises
-it.
+Status: **authorised** under ADR-0012 (2026-12-08). Product correction and
+two-target controlled comparison are in progress. Upstream submission remains
+gated on operator authorisation.
 
 ## Established source defect (inspection)
 
