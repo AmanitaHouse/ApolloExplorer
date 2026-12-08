@@ -92,12 +92,32 @@ def _qualification_fixture(
             "raw": {
                 "qualification": {
                     "profile_assessment": {
+                        "schema": "atestframework.qualified_profile_assessment.v1",
                         "profile_id": "amigaos31-a4000-disposable-workbench-newshell-avail",
                         "verdict": "ACCEPT",
-                        "initialisation": {},
-                        "qualification": {},
-                        "framework_resources": {},
+                        "initialisation": {"verdict": "ACCEPT"},
+                        "qualification": {
+                            "verdict": "ACCEPT",
+                            "stability": {
+                                "verdict": "STABLE",
+                                "failures": [],
+                                "minimum_cycles": 5,
+                                "cycles_supplied": 5,
+                                "cycles": [{"cycle": n} for n in range(1, 6)],
+                            },
+                        },
+                        "framework_resources": {
+                            "verdict": "ACCEPT",
+                            "failures": [],
+                            "independent_of_memory": True,
+                            "cycles": [{"cycle": n} for n in range(1, 6)],
+                        },
+                        "post_qualification_cleanup": {
+                            "verdict": "ACCEPT",
+                            "failures": [],
+                        },
                         "cold_start_comparison": {
+                            "independent": True,
                             "cold": {
                                 "total_free": 100,
                                 "chip_free": 40,
@@ -626,6 +646,26 @@ def test_durable_application_evidence_contract(tmp_path: Path) -> None:
         }
 
     evidence_dir = disposition / "runs" / run_id / "evidence"
+    parent_acquire = {
+        "event": "acquire",
+        "path": "RAM:atest",
+        "outcome": "pre_existing_not_owned",
+    }
+    parent_summary = {
+        "path": "RAM:atest",
+        "owned": False,
+        "events": [parent_acquire],
+        "leaf_events": [],
+        "ownership_unestablished": [],
+    }
+    _write_json(
+        evidence_dir / "04_prepare.json",
+        {"payload": {"workspace_parent": parent_summary}},
+    )
+    _write_json(
+        evidence_dir / "08_cleanup.json",
+        {"payload": {"workspace_parent": parent_summary}},
+    )
     _write_json(
         evidence_dir / "05_application_lifecycle.json",
         {"payload": lifecycle("execute")},
@@ -645,6 +685,12 @@ def test_durable_application_evidence_contract(tmp_path: Path) -> None:
         machine_id=machine_id,
         session_id="session-1",
         objective_id=runner.OBJECTIVE_ID,
+        expected_qualification_run_id=qualification_run,
+        expected_qualification_profile={
+            "initialisation": {"verdict": "ACCEPT"},
+            "qualification": {"verdict": "ACCEPT"},
+            "framework_resources": {"verdict": "ACCEPT"},
+        },
     )
     assert problems == [], problems
     assert facts["reclaim_delta_bytes"] == 0
@@ -796,6 +842,8 @@ def test_retained_live_run_refuses_ambiguous_acquisitions(tmp_path: Path) -> Non
     for source, destination in (
         ("application_ready_admission.json", "application_ready_baseline_admission.json"),
         ("live_baseline_admission.json", "live_baseline_admission.json"),
+        ("prepare_evidence.json", "04_prepare.json"),
+        ("cleanup_evidence.json", "08_cleanup.json"),
         ("lifecycle_execute.json", "05_application_lifecycle.json"),
         ("lifecycle_final.json", "08_application_lifecycle_final.json"),
     ):

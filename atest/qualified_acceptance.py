@@ -36,6 +36,41 @@ def _read_json(path: Path) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+def _qualification_profile_is_complete(profile: MappingLike) -> bool:
+    if not isinstance(profile, dict):
+        return False
+    qualification = profile.get("qualification") or {}
+    stability = qualification.get("stability") or {}
+    framework = profile.get("framework_resources") or {}
+    cleanup = profile.get("post_qualification_cleanup") or {}
+    cycles = stability.get("cycles") or []
+    framework_cycles = framework.get("cycles") or []
+    return all(
+        (
+            profile.get("schema")
+            == "atestframework.qualified_profile_assessment.v1",
+            isinstance(profile.get("profile_id"), str),
+            bool(profile.get("profile_id")),
+            profile.get("verdict") == "ACCEPT",
+            (profile.get("initialisation") or {}).get("verdict") == "ACCEPT",
+            qualification.get("verdict") == "ACCEPT",
+            stability.get("verdict") == "STABLE",
+            stability.get("failures") == [],
+            isinstance(stability.get("minimum_cycles"), int),
+            stability.get("minimum_cycles", 0) >= 5,
+            stability.get("cycles_supplied") == len(cycles),
+            len(cycles) >= stability.get("minimum_cycles", 0),
+            framework.get("verdict") == "ACCEPT",
+            framework.get("failures") == [],
+            framework.get("independent_of_memory") is True,
+            len(framework_cycles) >= 5,
+            cleanup.get("verdict") == "ACCEPT",
+            cleanup.get("failures") == [],
+            (profile.get("cold_start_comparison") or {}).get("independent") is True,
+        )
+    )
+
+
 def verify_qualification_handoff(
     disposition: Path,
     run_id: str,
@@ -108,8 +143,10 @@ def verify_qualification_handoff(
         ):
             profiles.append(profile)
     profile = profiles[0] if len(profiles) == 1 else None
-    if profile is None or profile.get("verdict") != "ACCEPT":
-        problems.append("exactly one bound accepted qualification profile is required")
+    if profile is None or not _qualification_profile_is_complete(profile):
+        problems.append(
+            "exactly one bound complete accepted qualification profile is required"
+        )
     provenance = _read_json(run_dir / "evidence" / "live_baseline_admission.json")
     if not provenance:
         problems.append("qualification cold Stage 3 admission is missing")
@@ -150,6 +187,8 @@ def inspect_application_evidence(
     machine_id: str,
     session_id: str,
     objective_id: str,
+    expected_qualification_run_id: str | None = None,
+    expected_qualification_profile: MappingLike = None,
 ) -> tuple[dict[str, Any], list[str]]:
     """Reload, digest-check and semantically validate application evidence."""
     from atestframework.lifecycle.durable_artefacts import (
@@ -215,6 +254,11 @@ def inspect_application_evidence(
             )
 
     qual_id = str(ready_record.get("run_id") or "")
+    if (
+        expected_qualification_run_id is not None
+        and qual_id != expected_qualification_run_id
+    ):
+        problems.append("application-ready admission cites a different qualification run")
     if qual_id and qual_id == run_id:
         problems.append(
             "application-ready admission must cite the qualification run, not the "
@@ -229,6 +273,51 @@ def inspect_application_evidence(
         or qualified_evidence.get("run_id") != qual_id
     ):
         problems.append("application-ready qualification evidence id is inconsistent")
+    if expected_qualification_profile is not None and any(
+        qualified_evidence.get(name) != expected_qualification_profile.get(name)
+        for name in ("initialisation", "qualification", "framework_resources")
+    ):
+        problems.append(
+            "application-ready qualification evidence disagrees with the verified profile"
+        )
+
+    prepare = _read_json(run_dir / "evidence" / "04_prepare.json")
+    cleanup = _read_json(run_dir / "evidence" / "08_cleanup.json")
+    prepare_parent = ((prepare.get("payload") or {}).get("workspace_parent") or {})
+    cleanup_parent = ((cleanup.get("payload") or {}).get("workspace_parent") or {})
+    prepare_events = prepare_parent.get("events") or []
+    cleanup_events = cleanup_parent.get("events") or []
+    parent_created = any(
+        event.get("path") == "RAM:atest"
+        and event.get("outcome") == "created_owned"
+        for event in prepare_events
+        if isinstance(event, dict)
+    )
+    parent_pre_existing = any(
+        event.get("path") == "RAM:atest"
+        and event.get("outcome") == "pre_existing_not_owned"
+        for event in prepare_events
+        if isinstance(event, dict)
+    )
+    parent_removed = any(
+        event.get("path") == "RAM:atest" and event.get("outcome") == "removed"
+        for event in cleanup_events
+        if isinstance(event, dict)
+    )
+    parent_unestablished = bool(
+        prepare_parent.get("ownership_unestablished")
+        or cleanup_parent.get("ownership_unestablished")
+    )
+    if (
+        prepare_parent.get("path") != "RAM:atest"
+        or parent_created == parent_pre_existing
+        or parent_unestablished
+        or (parent_created and not parent_removed)
+        or cleanup_parent.get("owned") is not False
+    ):
+        problems.append(
+            "workspace parent ownership and release evidence is missing or inconsistent"
+        )
 
     try:
         store = DurableRetainedArtefactStore.load(disposition / "artefacts" / run_id)
@@ -577,6 +666,10 @@ def assess(summary: dict[str, Any]) -> dict[str, Any]:
     qualified = qualification.get("accepted") is True and not qualification.get(
         "application_contacted_when_blocked", False
     )
+    dispositions_verified = (
+        qualification.get("disposition_verified") is True
+        and application.get("disposition_verified") is True
+    )
 
     delta = evidence.get("reclaim_delta_bytes")
     if delta is None:
@@ -616,6 +709,7 @@ def assess(summary: dict[str, Any]) -> dict[str, Any]:
 
     functional_pass_core = (
         qualified
+        and dispositions_verified
         and teardown
         and not problems
         and not non_reclaim_problems
@@ -634,6 +728,7 @@ def assess(summary: dict[str, Any]) -> dict[str, Any]:
 
     defect_detection = (
         qualified
+        and dispositions_verified
         and teardown
         and not non_reclaim_problems
         and infrastructure_ok

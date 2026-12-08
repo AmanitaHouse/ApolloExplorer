@@ -455,6 +455,7 @@ def _cmd_inner(args: argparse.Namespace) -> int:
             "evidence_problems": q_problems,
             "disposition_after": after_q_disp.value,
             "disposition_reason": after_q_reason,
+            "disposition_verified": after_q_ok,
             "accepted": accepted,
             "application_contacted_when_blocked": False,
         }
@@ -508,6 +509,8 @@ def _cmd_inner(args: argparse.Namespace) -> int:
                 machine_id=reg.machine_id,
                 session_id=receipt.session_id,
                 objective_id=OBJECTIVE_ID,
+                expected_qualification_run_id=q_run_id,
+                expected_qualification_profile=profile,
             )
             if app_run_id
             else ({}, ["application run_id missing"])
@@ -523,6 +526,7 @@ def _cmd_inner(args: argparse.Namespace) -> int:
             "evidence_problems": app_problems,
             "disposition_after": disposition_after.value,
             "disposition_reason": reason,
+            "disposition_verified": _ok,
         }
     write_once_json(inv / "inner-session-report.json", report)
     return 0
