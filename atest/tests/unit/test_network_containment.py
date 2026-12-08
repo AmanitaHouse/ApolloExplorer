@@ -100,6 +100,79 @@ def test_conflict_detection_rejects_old_any_address_block(tmp_path: Path) -> Non
     assert [item["rule"]["name"] for item in conflicts] == ["old-block-outbound"]
 
 
+def test_primary_status_inactive_accepted_only_for_outbound_allow(
+    tmp_path: Path,
+) -> None:
+    executable = tmp_path / "winuae64.exe"
+    executable.write_bytes(b"winuae")
+    base = {
+        "present": True,
+        "unique": True,
+        "enabled": "True",
+        "protocol": "TCP",
+        "program": str(executable),
+        "local_port": ["Any"],
+        "remote_port": ["Any"],
+        "remote_address": ["127.0.0.1"],
+        "profile": "Any",
+        "primary_status": "Inactive",
+    }
+    outbound_allow = containment.RuleSpec(
+        name="out-allow",
+        direction="Outbound",
+        action="Allow",
+        protocol="TCP",
+        local_ports=("Any",),
+        remote_ports=("Any",),
+        remote_addresses=("127.0.0.1",),
+    )
+    inbound_allow = containment.RuleSpec(
+        name="in-allow",
+        direction="Inbound",
+        action="Allow",
+        protocol="TCP",
+        local_ports=("Any",),
+        remote_ports=("Any",),
+        remote_addresses=("127.0.0.1",),
+    )
+    outbound_block = containment.RuleSpec(
+        name="out-block",
+        direction="Outbound",
+        action="Block",
+        protocol="Any",
+        local_ports=("Any",),
+        remote_ports=("Any",),
+        remote_addresses=containment.NON_LOOPBACK_ADDRESSES,
+    )
+    assert containment._shape_problems(
+        {**base, "direction": "Outbound", "action": "Allow"},
+        outbound_allow,
+        program=executable,
+    ) == []
+    assert (
+        "primary status is 'Inactive'"
+        in containment._shape_problems(
+            {**base, "direction": "Inbound", "action": "Allow"},
+            inbound_allow,
+            program=executable,
+        )
+    )
+    assert (
+        "primary status is 'Inactive'"
+        in containment._shape_problems(
+            {
+                **base,
+                "direction": "Outbound",
+                "action": "Block",
+                "protocol": "Any",
+                "remote_address": list(containment.NON_LOOPBACK_ADDRESSES),
+            },
+            outbound_block,
+            program=executable,
+        )
+    )
+
+
 def test_installer_uses_nonloopback_scopes_and_transactional_rollback() -> None:
     script = (
         ATEST / "tools" / "install_ae_winuae_containment.ps1"

@@ -471,13 +471,19 @@ def _shape_problems(
     if profile not in {"any", "0"}:
         problems.append(f"profile scope is {row.get('profile')!r}, expected Any")
     primary = _enum(row.get("primary_status"))
-    # WFAS marks Enabled outbound Allow rules Inactive when the active
-    # profile's default outbound action already allows traffic. Treat that
-    # as acceptable for Allow rules; Block rules must remain actively OK.
+    # WFAS marks Enabled *outbound* Allow rules Inactive when the active
+    # profile's default outbound action already allows traffic. Accept
+    # Inactive only for that redundant outbound-Allow case. Inbound Allow
+    # and all Block rules must remain actively OK.
     if primary:
-        if _enum(row.get("action")) == "allow":
-            if primary not in {"ok", "0", "inactive"}:
-                problems.append(f"primary status is {row.get('primary_status')!r}")
+        action = _enum(row.get("action"))
+        direction = _enum(row.get("direction"))
+        if (
+            action == "allow"
+            and direction == "outbound"
+            and primary in {"ok", "0", "inactive"}
+        ):
+            pass
         elif primary not in {"ok", "0"}:
             problems.append(f"primary status is {row.get('primary_status')!r}")
     return problems

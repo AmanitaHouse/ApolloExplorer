@@ -1,7 +1,10 @@
 # Contained control-versus-FreeArgs comparison plan
 
-Status: **authorised; host containment gate blocked before provisioning**
-(see `atest/docs/evidence/ae-resource-reclamation-correction/contained-freeargs-comparison-2026-12-08/`).
+Status: **blocked attempt preserved; WFAS process-scoped backend unavailable
+for this host; `contained_ready` not claimed.** Closeout evidence:
+`atest/docs/evidence/ae-resource-reclamation-correction/contained-freeargs-comparison-2026-12-08/`.
+Isolated-guest feasibility:
+`atest/docs/ae-resource-reclamation-correction-isolated-execution-feasibility.md`.
 
 ## 1. Identity and scope
 

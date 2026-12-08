@@ -1,0 +1,153 @@
+{
+  "schema": "apolloexplorer.ae_rrc_firewall_preservation_comparison.v1",
+  "attempt": "contained-freeargs-comparison-2026-12-08",
+  "generated_at": "2026-12-08T06:05:00Z",
+  "before_source": "firewall-before.json",
+  "after_source": "firewall-after-rollback.json",
+  "field_sets": {
+    "before_fields": [
+      "Action",
+      "Direction",
+      "DisplayName",
+      "Enabled",
+      "Group",
+      "LocalPort",
+      "Profile",
+      "Program",
+      "Protocol",
+      "RemoteAddress",
+      "captured_at",
+      "rule_count"
+    ],
+    "after_fields": [
+      "Action",
+      "Direction",
+      "DisplayName",
+      "Enabled",
+      "Profile",
+      "Program",
+      "RemoteAddress"
+    ],
+    "comparable_identity_fields": [
+      "DisplayName",
+      "Enabled",
+      "Direction",
+      "Action",
+      "Profile",
+      "Program",
+      "RemoteAddress"
+    ],
+    "unavailable_after_fields": [
+      "Protocol",
+      "LocalPort",
+      "Group"
+    ],
+    "note": "After-rollback capture omitted Protocol, LocalPort and Group. Comparable identity therefore uses DisplayName, Enabled, Direction, Action, Profile, Program and RemoteAddress only. Protocol/LocalPort equality cannot be verified from retained after observations."
+  },
+  "counts": {
+    "before": 6,
+    "after": 6,
+    "matched_on_comparable_identity": 6,
+    "unmatched_before": 0,
+    "unmatched_after": 0
+  },
+  "comparable_identities_equal": true,
+  "before_filter_properties_retained": [
+    {
+      "program": "C:\\program files\\winuae\\winuae64.exe",
+      "direction": "Inbound",
+      "action": "Allow",
+      "protocol": "TCP",
+      "local_port": [
+        "Any"
+      ],
+      "remote_address": [
+        "Any"
+      ],
+      "profile": "Public",
+      "enabled": true,
+      "group": null
+    },
+    {
+      "program": "C:\\program files\\winuae\\winuae64.exe",
+      "direction": "Inbound",
+      "action": "Allow",
+      "protocol": "UDP",
+      "local_port": [
+        "Any"
+      ],
+      "remote_address": [
+        "Any"
+      ],
+      "profile": "Public",
+      "enabled": true,
+      "group": null
+    },
+    {
+      "program": "C:\\program files (x86)\\amikit xe\\rabbithole\\winuae\\winuae.exe",
+      "direction": "Inbound",
+      "action": "Allow",
+      "protocol": "TCP",
+      "local_port": [
+        "Any"
+      ],
+      "remote_address": [
+        "Any"
+      ],
+      "profile": "Public",
+      "enabled": true,
+      "group": null
+    },
+    {
+      "program": "C:\\program files (x86)\\amikit xe\\rabbithole\\winuae\\winuae.exe",
+      "direction": "Inbound",
+      "action": "Allow",
+      "protocol": "UDP",
+      "local_port": [
+        "Any"
+      ],
+      "remote_address": [
+        "Any"
+      ],
+      "profile": "Public",
+      "enabled": true,
+      "group": null
+    },
+    {
+      "program": "D:\\program files\\winuae\\winuae64.exe",
+      "direction": "Inbound",
+      "action": "Block",
+      "protocol": "TCP",
+      "local_port": [
+        "Any"
+      ],
+      "remote_address": [
+        "Any"
+      ],
+      "profile": "Public",
+      "enabled": true,
+      "group": null
+    },
+    {
+      "program": "D:\\program files\\winuae\\winuae64.exe",
+      "direction": "Inbound",
+      "action": "Block",
+      "protocol": "UDP",
+      "local_port": [
+        "Any"
+      ],
+      "remote_address": [
+        "Any"
+      ],
+      "profile": "Public",
+      "enabled": true,
+      "group": null
+    }
+  ],
+  "protocol_localport_comparison": {
+    "performed": false,
+    "reason": "after-rollback observations lack Protocol and LocalPort fields"
+  },
+  "atest_rules_absent_after_rollback": true,
+  "conclusion": "Unrelated WinUAE rule identities match on comparable fields (6/6). Protocol and LocalPort preservation cannot be confirmed from the after-rollback capture field set."
+}

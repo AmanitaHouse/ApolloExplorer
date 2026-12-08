@@ -3,10 +3,25 @@
   "attempt": "contained-freeargs-comparison-2026-12-08",
   "objective_id": "APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION",
   "generated_at": "2026-12-08T05:55:30Z",
+  "closeout_revised_at": "2026-12-08T06:10:00Z",
   "status": "blocked",
+  "contained_ready": false,
+  "contained_ready_claimed": false,
+  "firewall_backend": {
+    "id": "windows_firewall_advanced_security_process_scoped",
+    "availability_for_this_host": "unavailable",
+    "reason": [
+      "Pre-existing Public inbound Block Any WinUAE rules conflict with required loopback Allow and must not be modified.",
+      "Program-scoped Block rules did not refuse same-host non-loopback TCP on controlled local endpoints; external probes are forbidden."
+    ]
+  },
   "provisioning_authorised": false,
   "targets_consumed": 0,
-  "winuae_processes_at_completion": 0,
+  "completion_confirmation": {
+    "checked_at": "2026-12-08T06:10:00Z",
+    "atest_ae_contain_rules": 0,
+    "winuae_processes": 0
+  },
   "checkout": {
     "apolloexplorer_branch": "feature/ae-rrc-contained-comparison",
     "apolloexplorer_head_at_plan": "5bd89dffe33c5f243f9ed8a8fce0d482ba61ce94",
@@ -30,7 +45,8 @@
     "notes": [
       "New-NetFirewallRule rejects ::1 as Allow RemoteAddress/LocalAddress on this host.",
       "IPv6 is refused for the bound executable via the full IPv6 block span.",
-      "Installer New-ContainedRule calls must use named parameters; positional [string[]] args unroll."
+      "Installer New-ContainedRule calls must use named parameters; positional [string[]] args unroll.",
+      "PrimaryStatus=Inactive is accepted only for Enabled outbound Allow rules (redundant when default outbound is Allow). Inbound Allow and all Block rules must remain OK."
     ]
   },
   "install": {
@@ -39,33 +55,52 @@
     "result": "success_after_host_compat_fixes",
     "active_profiles": ["Public"],
     "atest_rules_installed": 6,
-    "rule_shape_after_inactive_allow_fix": {
-      "inbound_allows_and_blocks": "ok",
-      "outbound_allows_primary_status": "Inactive_accepted_for_Allow_when_enabled",
-      "outbound_blocks": "ok"
+    "observed_primary_status": {
+      "inbound_allows": "OK",
+      "inbound_blocks": "OK",
+      "outbound_allows": "Inactive",
+      "outbound_blocks": "OK",
+      "inactive_allow_acceptance": "outbound_only"
     }
+  },
+  "verification": {
+    "verify_effective_policy_ok": false,
+    "problems": [
+      "conflicting effective policy 'WinUAE': blocks required inbound loopback TCP traffic",
+      "conflicting effective policy 'WinUAE': blocks required inbound loopback discovery UDP"
+    ]
+  },
+  "controlled_probe": {
+    "baseline_before_restrictions": {
+      "tcp_loopback": "permitted",
+      "tcp_local_nonloopback": "permitted",
+      "udp_loopback": "permitted",
+      "udp_local_nonloopback": "permitted",
+      "tcp_ipv6_loopback": "permitted"
+    },
+    "after_isomorphic_probe_rules": {
+      "tcp_loopback_permitted": true,
+      "udp_loopback_permitted": true,
+      "tcp_nonloopback_refused": false,
+      "udp_nonloopback_refused": false
+    },
+    "cross_process_observations": [
+      "Contained-path outbound Block RemoteAddress Any to a local non-loopback address still connected.",
+      "Inbound to a contained listener on a local non-loopback address from an uncontained client still connected.",
+      "Inbound to a contained listener on 127.0.0.1 from an uncontained client connected."
+    ]
   },
   "blockers": [
     {
       "id": "preexisting_winuae_inbound_block_any",
       "severity": true,
       "summary": "Pre-existing Public inbound Block Any rules named WinUAE bound to D:\\Program Files\\WinUAE\\winuae64.exe conflict with required loopback Allow under Block-over-Allow.",
-      "verify_effective_policy_problems": [
-        "conflicting effective policy 'WinUAE': blocks required inbound loopback TCP traffic",
-        "conflicting effective policy 'WinUAE': blocks required inbound loopback discovery UDP"
-      ],
       "authorisation_constraint": "Unrelated firewall rules must not be modified."
     },
     {
       "id": "local_refuse_path_not_enforceable",
       "severity": true,
-      "summary": "Controlled local non-loopback refuse paths could not be established. Program-scoped Block rules, including Block RemoteAddress Any outbound, did not refuse same-host TCP to a local non-loopback address (cross-process inbound and outbound). External hosts are forbidden, so the reviewed refuse-path probe cannot prove effective containment on this host.",
-      "observations": [
-        "Baseline before probe rules: tcp/udp loopback and local non-loopback self-connect succeeded.",
-        "After isomorphic probe rules: loopback permitted as expected; local non-loopback self-connect still succeeded.",
-        "Cross-process: contained-path outbound Block Any to local IP still connected.",
-        "Cross-process: inbound to contained listener on local IP from uncontained client still connected; loopback inbound also connected."
-      ]
+      "summary": "Controlled local non-loopback refuse paths could not be established. Program-scoped Block rules, including Block RemoteAddress Any outbound, did not refuse same-host TCP to a local non-loopback address."
     }
   ],
   "rollback": {
@@ -77,7 +112,7 @@
     ],
     "remaining_atest_ae_contain_rules": 0,
     "unrelated_winuae_rules_preserved_count": 6,
-    "unrelated_winuae_rules_match_preinstall_capture": true
+    "firewall_preservation_comparison": "firewall-preservation-comparison.json"
   },
   "historical_preservation": {
     "target_a_acceptance": "REJECTED",
