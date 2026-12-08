@@ -87,8 +87,11 @@ def _consumer_env() -> dict[str, str]:
 
 
 def _run_atest(args: list[str], *, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    # cwd must be the consumer atest root so target-config extensions such as
+    # ae_application_lifecycle_adapter are importable without PYTHONPATH.
     return subprocess.run(
         [sys.executable, "-m", "atestframework.cli", *args],
+        cwd=str(ATEST_ROOT),
         env=env,
         text=True,
         capture_output=True,
@@ -588,6 +591,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             "--invocation-dir",
             str(inv),
         ],
+        cwd=str(ATEST_ROOT),
         env=_consumer_env(),
         text=True,
         capture_output=True,

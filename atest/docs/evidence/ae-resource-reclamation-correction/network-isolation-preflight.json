@@ -1,6 +1,6 @@
 {
   "schema": "apolloexplorer.ae_network_isolation_verification.v1",
-  "generated_at": "2026-12-08T02:49:33Z",
+  "generated_at": "2026-12-08T02:56:54Z",
   "objective_id": "APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION",
   "target_contact": false,
   "emulator_launched": false,
@@ -9,16 +9,16 @@
     "udp_discovery_broadcast": 30301
   },
   "uae_configuration": {
-    "path": null,
-    "present": false,
-    "ok": false,
-    "note": "no .uae path supplied; configuration check deferred until provision",
+    "path": "d:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-rrc-a\\amigaos31-a4000-rrc-a.uae",
+    "present": true,
     "required": {
       "bsdsocket_emu": "true",
       "sana2": "false",
       "uaeserial": "false",
       "scsi": "false"
     },
+    "mismatches": {},
+    "ok": true,
     "model": "WinUAE bsdsocket.library emulation maps guest TCP/UDP sockets onto the host loopback interface of the WinUAE process (ADR-0014). sana2=false disables a SANA-II NIC path to an external network. UDP discovery broadcasts (30301) therefore remain inside the host-emulator bsdsocket domain and must not reach a physical ApolloOS host or other unintended external interface."
   },
   "tcp_probes": [

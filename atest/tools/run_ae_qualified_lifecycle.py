@@ -88,6 +88,7 @@ def _consumer_env() -> dict[str, str]:
 def _run_atest(args: list[str], *, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, "-m", "atestframework.cli", *args],
+        cwd=str(ATEST_ROOT),
         env=env,
         text=True,
         capture_output=True,
