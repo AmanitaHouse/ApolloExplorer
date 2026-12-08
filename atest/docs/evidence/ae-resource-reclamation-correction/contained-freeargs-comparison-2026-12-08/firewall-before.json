@@ -1,0 +1,102 @@
+{
+  "captured_at": "2026-12-08T05:41:43Z",
+  "rule_count": 6,
+  "rules": [
+    {
+      "DisplayName": "WinUAE",
+      "Group": null,
+      "Enabled": true,
+      "Direction": "Inbound",
+      "Action": "Allow",
+      "Profile": "Public",
+      "Program": "C:\\program files\\winuae\\winuae64.exe",
+      "RemoteAddress": [
+        "Any"
+      ],
+      "Protocol": "TCP",
+      "LocalPort": [
+        "Any"
+      ]
+    },
+    {
+      "DisplayName": "WinUAE",
+      "Group": null,
+      "Enabled": true,
+      "Direction": "Inbound",
+      "Action": "Allow",
+      "Profile": "Public",
+      "Program": "C:\\program files\\winuae\\winuae64.exe",
+      "RemoteAddress": [
+        "Any"
+      ],
+      "Protocol": "UDP",
+      "LocalPort": [
+        "Any"
+      ]
+    },
+    {
+      "DisplayName": "WinUAE",
+      "Group": null,
+      "Enabled": true,
+      "Direction": "Inbound",
+      "Action": "Allow",
+      "Profile": "Public",
+      "Program": "C:\\program files (x86)\\amikit xe\\rabbithole\\winuae\\winuae.exe",
+      "RemoteAddress": [
+        "Any"
+      ],
+      "Protocol": "TCP",
+      "LocalPort": [
+        "Any"
+      ]
+    },
+    {
+      "DisplayName": "WinUAE",
+      "Group": null,
+      "Enabled": true,
+      "Direction": "Inbound",
+      "Action": "Allow",
+      "Profile": "Public",
+      "Program": "C:\\program files (x86)\\amikit xe\\rabbithole\\winuae\\winuae.exe",
+      "RemoteAddress": [
+        "Any"
+      ],
+      "Protocol": "UDP",
+      "LocalPort": [
+        "Any"
+      ]
+    },
+    {
+      "DisplayName": "WinUAE",
+      "Group": null,
+      "Enabled": true,
+      "Direction": "Inbound",
+      "Action": "Block",
+      "Profile": "Public",
+      "Program": "D:\\program files\\winuae\\winuae64.exe",
+      "RemoteAddress": [
+        "Any"
+      ],
+      "Protocol": "TCP",
+      "LocalPort": [
+        "Any"
+      ]
+    },
+    {
+      "DisplayName": "WinUAE",
+      "Group": null,
+      "Enabled": true,
+      "Direction": "Inbound",
+      "Action": "Block",
+      "Profile": "Public",
+      "Program": "D:\\program files\\winuae\\winuae64.exe",
+      "RemoteAddress": [
+        "Any"
+      ],
+      "Protocol": "UDP",
+      "LocalPort": [
+        "Any"
+      ]
+    }
+  ]
+}

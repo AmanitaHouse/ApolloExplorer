@@ -1,0 +1,91 @@
+{
+  "schema": "apolloexplorer.ae_rrc_host_containment_verification.v1",
+  "attempt": "contained-freeargs-comparison-2026-12-08",
+  "objective_id": "APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION",
+  "generated_at": "2026-12-08T05:55:30Z",
+  "status": "blocked",
+  "provisioning_authorised": false,
+  "targets_consumed": 0,
+  "winuae_processes_at_completion": 0,
+  "checkout": {
+    "apolloexplorer_branch": "feature/ae-rrc-contained-comparison",
+    "apolloexplorer_head_at_plan": "5bd89dffe33c5f243f9ed8a8fce0d482ba61ce94",
+    "apolloexplorer_main": "980e5b0",
+    "framework_pin": "8e54de252c8d9b790f66914f718671d52637111b",
+    "interpreter": "C:\\Users\\drobo\\AppData\\Local\\Microsoft\\WindowsApps\\PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0\\python.exe",
+    "python_version": "3.13.14"
+  },
+  "registered_winuae_executable": {
+    "path": "D:\\Program Files\\WinUAE\\winuae64.exe",
+    "sha256": "f3e55700fd811cd543fdfebf6c3221cfaa3d385828f110c6d3eb534c64503123"
+  },
+  "policy": {
+    "version": 3,
+    "loopback_addresses": ["127.0.0.1"],
+    "non_loopback_addresses": [
+      "0.0.0.0-126.255.255.255",
+      "128.0.0.0-255.255.255.255",
+      "::-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"
+    ],
+    "notes": [
+      "New-NetFirewallRule rejects ::1 as Allow RemoteAddress/LocalAddress on this host.",
+      "IPv6 is refused for the bound executable via the full IPv6 block span.",
+      "Installer New-ContainedRule calls must use named parameters; positional [string[]] args unroll."
+    ]
+  },
+  "install": {
+    "tag": "rrc-contained-control",
+    "amigent_port": 16817,
+    "result": "success_after_host_compat_fixes",
+    "active_profiles": ["Public"],
+    "atest_rules_installed": 6,
+    "rule_shape_after_inactive_allow_fix": {
+      "inbound_allows_and_blocks": "ok",
+      "outbound_allows_primary_status": "Inactive_accepted_for_Allow_when_enabled",
+      "outbound_blocks": "ok"
+    }
+  },
+  "blockers": [
+    {
+      "id": "preexisting_winuae_inbound_block_any",
+      "severity": true,
+      "summary": "Pre-existing Public inbound Block Any rules named WinUAE bound to D:\\Program Files\\WinUAE\\winuae64.exe conflict with required loopback Allow under Block-over-Allow.",
+      "verify_effective_policy_problems": [
+        "conflicting effective policy 'WinUAE': blocks required inbound loopback TCP traffic",
+        "conflicting effective policy 'WinUAE': blocks required inbound loopback discovery UDP"
+      ],
+      "authorisation_constraint": "Unrelated firewall rules must not be modified."
+    },
+    {
+      "id": "local_refuse_path_not_enforceable",
+      "severity": true,
+      "summary": "Controlled local non-loopback refuse paths could not be established. Program-scoped Block rules, including Block RemoteAddress Any outbound, did not refuse same-host TCP to a local non-loopback address (cross-process inbound and outbound). External hosts are forbidden, so the reviewed refuse-path probe cannot prove effective containment on this host.",
+      "observations": [
+        "Baseline before probe rules: tcp/udp loopback and local non-loopback self-connect succeeded.",
+        "After isomorphic probe rules: loopback permitted as expected; local non-loopback self-connect still succeeded.",
+        "Cross-process: contained-path outbound Block Any to local IP still connected.",
+        "Cross-process: inbound to contained listener on local IP from uncontained client still connected; loopback inbound also connected."
+      ]
+    }
+  ],
+  "rollback": {
+    "tags_rolled_back": [
+      "rrc-contained-control-probe",
+      "rrc-contained-control",
+      "rrc-contained-correction-probe",
+      "rrc-contained-correction"
+    ],
+    "remaining_atest_ae_contain_rules": 0,
+    "unrelated_winuae_rules_preserved_count": 6,
+    "unrelated_winuae_rules_match_preinstall_capture": true
+  },
+  "historical_preservation": {
+    "target_a_acceptance": "REJECTED",
+    "target_a_delta_bytes": 176,
+    "target_a_disposition": "TAINTED",
+    "offline_reassessment": "DEFECT_DETECTION_DEMONSTRATED",
+    "previous_comparison": "closed_incomplete",
+    "freeargs_runtime_attribution": "unmeasured",
+    "reclamation_tolerance_bytes": 64
+  }
+}

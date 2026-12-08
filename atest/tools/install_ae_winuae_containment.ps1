@@ -1,4 +1,4 @@
-# Process-scoped ApolloExplorer containment: explicit install, verify and rollback.
+﻿# Process-scoped ApolloExplorer containment: explicit install, verify and rollback.
 # The script never self-elevates. Install and Rollback refuse unless the operator
 # has explicitly opened an elevated PowerShell for that narrowly scoped action.
 [CmdletBinding()]
@@ -17,14 +17,15 @@ param(
 
 $ErrorActionPreference = "Stop"
 $rulePrefix = "ATEST-AE-CONTAIN"
-$loopback = @("127.0.0.1", "::1")
+# IPv4 loopback only. New-NetFirewallRule rejects ::1 as Allow RemoteAddress.
+$loopback = @("127.0.0.1")
 # Exhaustive non-loopback ranges. Never replace these with RemoteAddress Any:
 # Windows Firewall explicit Block rules override the loopback Allow rules.
+# IPv4 omits 127.0.0.0/8. IPv6 is the full span (::-ffff:…); "::-::" is rejected.
 $nonLoopback = @(
     "0.0.0.0-126.255.255.255",
     "128.0.0.0-255.255.255.255",
-    "::-::",
-    "::2-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"
+    "::-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"
 )
 
 if ($Tag -notmatch "^[A-Za-z0-9][A-Za-z0-9._-]{0,40}$") {
@@ -113,7 +114,8 @@ function New-ContainedRule(
     if ($LocalPort -notcontains "Any") {
         $parameters.LocalPort = $LocalPort
     }
-    New-NetFirewallRule @parameters | Out-Null
+    # Named splat only — never rely on positional array binding (arrays unroll).
+    New-NetFirewallRule @parameters -ErrorAction Stop | Out-Null
 }
 
 function Assert-CompleteActiveRuleSet {
@@ -186,14 +188,21 @@ $inboundTcpPorts = @("30302", [string]$AmiGentPorts[0]) |
 try {
     # A failed replacement leaves no ambiguous partial policy for this tag.
     Remove-TaggedRules
-    New-ContainedRule "allow-loopback-tcp-in" "Inbound" "Allow" "TCP" `
-        $loopback $inboundTcpPorts
-    New-ContainedRule "allow-loopback-discovery-udp-in" "Inbound" "Allow" "UDP" `
-        $loopback @("30301")
-    New-ContainedRule "allow-loopback-tcp-out" "Outbound" "Allow" "TCP" $loopback
-    New-ContainedRule "allow-loopback-udp-out" "Outbound" "Allow" "UDP" $loopback
-    New-ContainedRule "block-nonloopback-in" "Inbound" "Block" "Any" $nonLoopback
-    New-ContainedRule "block-nonloopback-out" "Outbound" "Block" "Any" $nonLoopback
+    # Named parameters required: PowerShell unrolls [string[]] positional args.
+    New-ContainedRule -Name "allow-loopback-tcp-in" -Direction "Inbound" `
+        -ActionValue "Allow" -Protocol "TCP" -RemoteAddress $loopback `
+        -LocalPort $inboundTcpPorts
+    New-ContainedRule -Name "allow-loopback-discovery-udp-in" -Direction "Inbound" `
+        -ActionValue "Allow" -Protocol "UDP" -RemoteAddress $loopback `
+        -LocalPort @("30301")
+    New-ContainedRule -Name "allow-loopback-tcp-out" -Direction "Outbound" `
+        -ActionValue "Allow" -Protocol "TCP" -RemoteAddress $loopback
+    New-ContainedRule -Name "allow-loopback-udp-out" -Direction "Outbound" `
+        -ActionValue "Allow" -Protocol "UDP" -RemoteAddress $loopback
+    New-ContainedRule -Name "block-nonloopback-in" -Direction "Inbound" `
+        -ActionValue "Block" -Protocol "Any" -RemoteAddress $nonLoopback
+    New-ContainedRule -Name "block-nonloopback-out" -Direction "Outbound" `
+        -ActionValue "Block" -Protocol "Any" -RemoteAddress $nonLoopback
     Assert-CompleteActiveRuleSet
 }
 catch {

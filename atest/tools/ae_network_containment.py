@@ -15,21 +15,23 @@ from typing import Any, Iterable
 
 RULE_PREFIX = "ATEST-AE-CONTAIN"
 POLICY_ID = "apolloexplorer.winuae.process_containment"
-POLICY_VERSION = 2
-EVIDENCE_SCHEMA = "apolloexplorer.ae_network_containment_verification.v2"
+POLICY_VERSION = 3
+EVIDENCE_SCHEMA = "apolloexplorer.ae_network_containment_verification.v3"
 OBJECTIVE_ID = "APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION"
 TCP_APP_PORT = 30302
 UDP_DISCOVERY_PORT = 30301
-LOOPBACK_ADDRESSES = ("127.0.0.1", "::1")
-# These ranges cover every IPv4 and IPv6 address except IPv4 loopback
-# (127.0.0.0/8) and IPv6 loopback (::1). They deliberately avoid `Any`,
-# because an explicit Windows Firewall block over `Any` defeats loopback
-# allow rules for the same program.
+# New-NetFirewallRule on current Windows rejects IPv6 loopback (::1) as a
+# RemoteAddress/LocalAddress for Allow rules. Local AE/AmiGent traffic is
+# IPv4 127.0.0.1; IPv6 for the registered executable is refused entirely by
+# the non-loopback block ranges below (full IPv6 span).
+LOOPBACK_ADDRESSES = ("127.0.0.1",)
+# IPv4 omits 127.0.0.0/8. IPv6 covers the full address space including :: and
+# ::1 (expressed as ::-ffff:…; the shorter "::-::" form is rejected). Never
+# use RemoteAddress Any on Block rules: that defeats IPv4 loopback Allows.
 NON_LOOPBACK_ADDRESSES = (
     "0.0.0.0-126.255.255.255",
     "128.0.0.0-255.255.255.255",
-    "::-::",
-    "::2-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+    "::-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
 )
 REQUIRED_UAE = {
     "bsdsocket_emu": "true",
@@ -469,8 +471,15 @@ def _shape_problems(
     if profile not in {"any", "0"}:
         problems.append(f"profile scope is {row.get('profile')!r}, expected Any")
     primary = _enum(row.get("primary_status"))
-    if primary and primary not in {"ok", "0"}:
-        problems.append(f"primary status is {row.get('primary_status')!r}")
+    # WFAS marks Enabled outbound Allow rules Inactive when the active
+    # profile's default outbound action already allows traffic. Treat that
+    # as acceptable for Allow rules; Block rules must remain actively OK.
+    if primary:
+        if _enum(row.get("action")) == "allow":
+            if primary not in {"ok", "0", "inactive"}:
+                problems.append(f"primary status is {row.get('primary_status')!r}")
+        elif primary not in {"ok", "0"}:
+            problems.append(f"primary status is {row.get('primary_status')!r}")
     return problems
 
 

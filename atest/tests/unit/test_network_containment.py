@@ -104,18 +104,15 @@ def test_installer_uses_nonloopback_scopes_and_transactional_rollback() -> None:
     script = (
         ATEST / "tools" / "install_ae_winuae_containment.ps1"
     ).read_text(encoding="utf-8")
-    assert (
-        'New-ContainedRule "block-nonloopback-in" "Inbound" "Block" "Any" '
-        "$nonLoopback"
-    ) in script
-    assert (
-        'New-ContainedRule "block-nonloopback-out" "Outbound" "Block" "Any" '
-        "$nonLoopback"
-    ) in script
+    assert 'New-ContainedRule -Name "block-nonloopback-in"' in script
+    assert 'New-ContainedRule -Name "block-nonloopback-out"' in script
+    assert "-RemoteAddress $nonLoopback" in script
     assert "Remove-TaggedRules" in script
     assert "all $tagPrefix-* rules were rolled back" in script
     assert '-like "$tagPrefix-*"' not in script
     assert "Start-Process" not in script
+    # Named parameters required: positional [string[]] args unroll in PowerShell.
+    assert "Named parameters required" in script
 
 
 def test_evidence_refuses_stale_and_mismatched_bindings(tmp_path: Path) -> None:

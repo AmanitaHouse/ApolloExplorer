@@ -1,6 +1,7 @@
 # Contained control-versus-FreeArgs comparison plan
 
-Status: **authorised new bounded execution attempt; not yet executed**.
+Status: **authorised; host containment gate blocked before provisioning**
+(see `atest/docs/evidence/ae-resource-reclamation-correction/contained-freeargs-comparison-2026-12-08/`).
 
 ## 1. Identity and scope
 
