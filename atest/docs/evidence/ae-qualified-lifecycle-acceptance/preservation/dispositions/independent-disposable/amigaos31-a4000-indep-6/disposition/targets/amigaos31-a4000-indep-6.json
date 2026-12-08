@@ -1,0 +1,19 @@
+{
+  "target_id": "amigaos31-a4000-indep-6",
+  "disposition": "TAINTED",
+  "reason": "application lifecycle evidence failed: free memory not restored to baseline (baseline=9556400, final=9554920)",
+  "recovery_verified": false,
+  "operator_confirmed": false,
+  "recovery_evidence_path": "",
+  "incomplete_run_ids": [],
+  "recovery_requirements": [],
+  "taint_run_id": "3f9056f2-14a2-4d33-a0ba-7996d9763457",
+  "updated_at": "2026-12-07T10:38:24.027574+00:00",
+  "registration_binding": {
+    "machine_id": "amigaos31-a4000-indep-6",
+    "registry_root": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\target-registry",
+    "authoritative_disposition_dir": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-indep-6\\disposition",
+    "registered_at": "2026-12-07T10:35:20Z",
+    "initialised_at": "2026-12-07T10:35:20Z"
+  }
+}

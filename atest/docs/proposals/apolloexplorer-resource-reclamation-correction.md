@@ -1,7 +1,9 @@
 # Proposal: `APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION`
 
 Status: **proposal only** — not authorised for product-source modification or
-live re-test under the current instruction.
+live re-test under the current instruction. The two-target comparison below is
+**not** authorised for live execution until the operator explicitly authorises
+it.
 
 ## Established source defect (inspection)
 
@@ -49,27 +51,21 @@ before the free.
 
 Do **not** mix this change with ATestFramework consumer integration.
 
-## Regression coverage
+## Distinguish consumer cleanup from the product correction
 
-Offline and target-validation coverage should include:
+Offline consumer work under ApolloExplorer PR #3 strengthened workspace
+ownership tracking and fail-closed cleanup. Those consumer improvements are
+**separate** from the FreeArgs product correction:
 
-- no arguments;
-- `NAME` only;
-- `NOICON` only;
-- `NAME` plus `NOICON`;
-- malformed or unsupported arguments causing `ReadArgs` failure;
-- repeated successful invocation in a fresh corrected lifecycle;
-- unchanged discovery name and Workbench-icon semantics; and
-- the same protocol handshake, directory oracle, orderly shutdown,
-  termination, health, filesystem and 64-byte reclaim checks used by the
-  qualified lifecycle objective.
+| Concern | Channel |
+| --- | --- |
+| Session parent / leaf ownership, durable acquisition retention, refused unowned deletes | Consumer adapter / AE `atest/` only |
+| Unreachable `FreeArgs` after `ReadArgs` success | Product `Amiga/` source only |
 
-The source revision, compiler identity, flags, output size and SHA-256 must be
-recorded. The corrected binary must use a new revision-specific artefact path;
-it must not replace either the historical
-`12b837d0d83ad696153d9714e86e862e0ddc4be9676b305d966bcc26509d929d`
-binary or the qualified-run build
-`a0a164b7571c8f3c8c2c22e845d1674afe79b7e82c2f63f02131a1667412fb4f`.
+A reclaim improvement observed after changing only the consumer cannot be
+attributed to FreeArgs. A reclaim improvement observed after changing only the
+product binary, with the consumer held constant, is the comparison that can
+speak to FreeArgs.
 
 ## Measured runtime context (do not over-claim)
 
@@ -82,35 +78,43 @@ binary or the qualified-run build
 | Reclaim delta | **176** bytes (tolerance 64) |
 | Disposition | TAINTED |
 
-Consumer-owned cleanup gaps (session parent ownership verification) were
-identified offline and corrected in the consumer tree; their contribution to
-the 176-byte figure was **not** independently quantified from retained
-observations (parent absence was not recorded in post-cleanup filesystem
-artefacts). Do not attribute the entire shortfall to product code until a
-corrected consumer cleanup path is re-validated on a fresh target.
+Ambiguous directory acquisition observations and the absence of independent
+`RAM:atest` parent verification on that live run remain part of the retained
+evidence. Do not claim that FreeArgs accounts for 176 bytes unless later
+controlled measurements support that conclusion.
 
-## Proposed subsequent live validation (separate authorisation)
+## Proposed controlled comparison (separate authorisation; not yet live)
 
-1. Build a fresh corrected binary and record its complete identity.
-2. Provision a fresh independently qualified AmigaOS 3.1 disposable target
-   (not `ae-1`, not `qualified-3`).
-3. Run the same environment qualification and ApolloExplorer lifecycle
-   (`NOICON`, DIR fixture, `PMT_SHUTDOWN_SERVER`).
-4. Keep the application-ready baseline boundary and 64-byte reclaim
-   tolerance unchanged.
-5. Require the same independently verified managed-session teardown and full
-   retained-evidence contract.
-6. Compare against retained `235c6bf4` without reclassifying it.
+Use **two** fresh independently qualified AmigaOS 3.1 disposable targets
+(not `ae-1`, not `qualified-3`), identical corrected consumer code, identical
+lifecycle workload (`NOICON`, DIR fixture, `PMT_SHUTDOWN_SERVER`), identical
+build configuration for the shared baseline tree, identical qualification
+profile, identical application-ready measurement boundaries and the unchanged
+64-byte reclaim tolerance:
 
-Only that fresh run may establish whether the correction restores reclaim
-within 64 bytes. The historical 176-byte result and its binary identity remain
-unchanged.
+1. **Control** — corrected consumer with the existing verified `d6b8583`
+   server binary (`a0a164b7…`). Isolates consumer-cleanup behaviour without
+   the FreeArgs source change.
+2. **Correction** — identical corrected consumer with a freshly built server
+   containing **only** the isolated FreeArgs correction. Record complete
+   binary identity (source revision, toolchain, flags, size, SHA-256) on a
+   new revision-specific artefact path. Do not replace the historical
+   `12b837d0…` binary or the qualified-run `a0a164b7…` build.
+
+Capture separate application preparation, startup, shutdown and cleanup
+measurements on each target. Preserve all actual results and dispositions.
+Compare reclaim outcomes without reclassifying `235c6bf4`.
+
+Only that pair of runs may establish whether the FreeArgs correction restores
+reclaim within 64 bytes relative to the control. If the control already
+reclaims within tolerance, FreeArgs is not demonstrated as the cause of the
+historical shortfall.
 
 ## Upstream contribution (post-validation)
 
-If the FreeArgs correction is subsequently validated and the reclaim failure
-is resolved under the unchanged contract, prepare a **focused** pull request
-against the original upstream repository
+If the FreeArgs correction is subsequently validated and reclaim recovery is
+demonstrated under the unchanged contract relative to the control, prepare a
+**focused** pull request against
 [`WDrijver/ApolloExplorer`](https://github.com/WDrijver/ApolloExplorer)
 (`upstream` remote).
 

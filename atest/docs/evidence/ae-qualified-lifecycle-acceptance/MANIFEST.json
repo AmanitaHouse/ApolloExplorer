@@ -1,6 +1,6 @@
 {
-  "schema": "apolloexplorer.ae_qualified_lifecycle_review_evidence.v1",
-  "packaged_at": "2026-12-08T01:58:23Z",
+  "schema": "apolloexplorer.ae_qualified_lifecycle_review_evidence.v2",
+  "packaged_at": "2026-12-08T02:11:17Z",
   "target_contact": false,
   "objective_id": "APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE",
   "registered_target": "amigaos31-a4000-ae-1",
@@ -14,8 +14,9 @@
   "historical_artifact_sha256": "12b837d0d83ad696153d9714e86e862e0ddc4be9676b305d966bcc26509d929d",
   "sanitisation": [
     "Copied host disposition/session/preflight JSON without alteration of measured fields.",
-    "No reconstructed observations; missing sources recorded as present=false.",
-    "Write-once live summary and reassessment retained as separate files."
+    "Durable artefact metadata and observation payloads (.json and .bin) copied byte-for-byte.",
+    "No reconstructed observations; missing sources recorded accurately.",
+    "Write-once live summary and offline reassessment retained as separate files."
   ],
   "items": {
     "live_summary_write_once": {
@@ -27,8 +28,8 @@
     "acceptance_reassessment": {
       "path": "D:\\Development\\per\\ApolloExplorer\\atest\\docs\\evidence\\ae-1-acceptance-reassessed.json",
       "present": true,
-      "sha256": "4a279a1e9c5dd7b82d2cfebd5f395e4bcd591e81ca8db5d7dc120e0a7db561af",
-      "size": 1038
+      "sha256": "d9a837769a5b1d552eac42a92534648f245c820c4d379e83decd219a62c5cfee",
+      "size": 2052
     },
     "sanitised_summary": {
       "path": "D:\\Development\\per\\ApolloExplorer\\atest\\docs\\evidence\\ae-1-live-summary-sanitised.json",
@@ -120,164 +121,798 @@
       "sha256": "d76288aa13e5dff348f06ec1e18c4f690d1b3373d3beba53ef628122bf44f4f9",
       "size": 947
     },
-    "application_artefact_index": [
+    "offline_verification": {
+      "path": "D:\\Development\\per\\ApolloExplorer\\atest\\docs\\evidence\\ae-offline-verification-final.json",
+      "present": true,
+      "sha256": "4c3ec23fb69f65e244329201ddc7a2adb49bb362b599cc723e1a39064ccf64c8",
+      "size": 1190
+    },
+    "application_artefact_files": [
+      {
+        "name": "art-application_ready_baseline-369192a254fa310a.bin",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-application_ready_baseline-369192a254fa310a.bin",
+        "present": true,
+        "sha256": "9d34abc16ee26ada02373fa29d5777854ec314ccd9e641153b12a9d352dcbdd7",
+        "size": 10085,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-application_ready_baseline-369192a254fa310a.bin"
+      },
       {
         "name": "art-application_ready_baseline-369192a254fa310a.json",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-application_ready_baseline-369192a254fa310a.json",
+        "present": true,
         "sha256": "c2037a3cd5247e7204a2eda37ed9fbe8f5442a0d2f6436a03c1e1ca3a56139a6",
-        "size": 255
+        "size": 255,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-application_ready_baseline-369192a254fa310a.json"
+      },
+      {
+        "name": "art-baseline_observation-bd6d270dd5c23823.bin",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-baseline_observation-bd6d270dd5c23823.bin",
+        "present": true,
+        "sha256": "4fd9304b56a85151a2d4aa59b1234c2626ed881800a161dace2680e6ca953610",
+        "size": 1252,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-baseline_observation-bd6d270dd5c23823.bin"
       },
       {
         "name": "art-baseline_observation-bd6d270dd5c23823.json",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-baseline_observation-bd6d270dd5c23823.json",
+        "present": true,
         "sha256": "c34d5b49693af9e465181cb907eab7e2ff3791df6f142dbe37c433001a382692",
-        "size": 242
+        "size": 242,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-baseline_observation-bd6d270dd5c23823.json"
+      },
+      {
+        "name": "art-filesystem-029b190658901e34.bin",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-filesystem-029b190658901e34.bin",
+        "present": true,
+        "sha256": "8acec3d1602782eddaeb7b3c9f7492efe7da5496f4e9241f59d5ad4fa823ac94",
+        "size": 528,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-filesystem-029b190658901e34.bin"
       },
       {
         "name": "art-filesystem-029b190658901e34.json",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-filesystem-029b190658901e34.json",
+        "present": true,
         "sha256": "a30627526721631984776e14a8fd6289b0f3ab77275e8fa5f61a163e3ea93ac3",
-        "size": 221
+        "size": 221,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-filesystem-029b190658901e34.json"
+      },
+      {
+        "name": "art-filesystem-570dc564e8bd4a04.bin",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-filesystem-570dc564e8bd4a04.bin",
+        "present": true,
+        "sha256": "ef3841531d1c7b038e73aaaaa323a07dde7267b2275932d1f086d63c4c7501f9",
+        "size": 1643,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-filesystem-570dc564e8bd4a04.bin"
       },
       {
         "name": "art-filesystem-570dc564e8bd4a04.json",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-filesystem-570dc564e8bd4a04.json",
+        "present": true,
         "sha256": "d32053b8444703993a0f2ff8aef1a5dc09aa7c0e33a6c641900387c7b27d4354",
-        "size": 222
+        "size": 222,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-filesystem-570dc564e8bd4a04.json"
+      },
+      {
+        "name": "art-filesystem-5fa166b3f648fa56.bin",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-filesystem-5fa166b3f648fa56.bin",
+        "present": true,
+        "sha256": "b4a08a5a4b0fa134d0ed1be340dda491e25238c422ad5780e8cbbb0a59ccd5be",
+        "size": 1156,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-filesystem-5fa166b3f648fa56.bin"
       },
       {
         "name": "art-filesystem-5fa166b3f648fa56.json",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-filesystem-5fa166b3f648fa56.json",
+        "present": true,
         "sha256": "ebedb140e7a62a327b41ac2275c2f907b9cfe7bed6fa5a5b8fb1f69e44936f15",
-        "size": 223
+        "size": 223,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-filesystem-5fa166b3f648fa56.json"
+      },
+      {
+        "name": "art-filesystem-b5685959d18838db.bin",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-filesystem-b5685959d18838db.bin",
+        "present": true,
+        "sha256": "8f3056c7386c41f2c0e4b34241b05e435ef51f93a93437dc192fd3917943d2c2",
+        "size": 540,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-filesystem-b5685959d18838db.bin"
       },
       {
         "name": "art-filesystem-b5685959d18838db.json",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-filesystem-b5685959d18838db.json",
+        "present": true,
         "sha256": "73be8945264f2aef79580e12ec307220211a07f18e49aca89af1ae8f6850098e",
-        "size": 221
+        "size": 221,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-filesystem-b5685959d18838db.json"
+      },
+      {
+        "name": "art-filesystem-cb5ed829fc4803f1.bin",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-filesystem-cb5ed829fc4803f1.bin",
+        "present": true,
+        "sha256": "fe32ee1886d7bb5c50ef3a60d745f96ffdf69afae3fd4f54a5470157daee3f98",
+        "size": 543,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-filesystem-cb5ed829fc4803f1.bin"
       },
       {
         "name": "art-filesystem-cb5ed829fc4803f1.json",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-filesystem-cb5ed829fc4803f1.json",
+        "present": true,
         "sha256": "e3111acb99def75e63fe2b557167bb057bb58fee0c0f96bfe4125342f8b52000",
-        "size": 221
+        "size": 221,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-filesystem-cb5ed829fc4803f1.json"
+      },
+      {
+        "name": "art-process_termination-0ba07c35a0591ead.bin",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-process_termination-0ba07c35a0591ead.bin",
+        "present": true,
+        "sha256": "758f518a0241eb43c5e54c41ae8ab3b2c630154d59963d58a9e797daa3e67c32",
+        "size": 2317,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-process_termination-0ba07c35a0591ead.bin"
       },
       {
         "name": "art-process_termination-0ba07c35a0591ead.json",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-process_termination-0ba07c35a0591ead.json",
+        "present": true,
         "sha256": "27d80b86b7d1cf410841d9673610e9eef9f11443a538490138fcef889d6649e4",
-        "size": 240
+        "size": 240,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-process_termination-0ba07c35a0591ead.json"
+      },
+      {
+        "name": "art-process_termination-8fd2b300943c87fc.bin",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-process_termination-8fd2b300943c87fc.bin",
+        "present": true,
+        "sha256": "32584027b22d6f3b845d45cc3f2c2112c97b7a58a0ba5eb8734f97921341231f",
+        "size": 2322,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-process_termination-8fd2b300943c87fc.bin"
       },
       {
         "name": "art-process_termination-8fd2b300943c87fc.json",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-process_termination-8fd2b300943c87fc.json",
+        "present": true,
         "sha256": "b6ef56b64469967b99ce19981fc18988e24dab11dca49c82ba253fe59af45978",
-        "size": 241
+        "size": 241,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-process_termination-8fd2b300943c87fc.json"
+      },
+      {
+        "name": "art-resources-52d8566392d4558a.bin",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-resources-52d8566392d4558a.bin",
+        "present": true,
+        "sha256": "f183b8832edbe8769fc776d93fe1b21ed6214974d150397fd9b4e666fd973144",
+        "size": 550,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-resources-52d8566392d4558a.bin"
       },
       {
         "name": "art-resources-52d8566392d4558a.json",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-resources-52d8566392d4558a.json",
+        "present": true,
         "sha256": "9d8ca97e1bbe3d0fb6f736bb7adac13cdd6d51b27c8770edb5eef4a7eeef2857",
-        "size": 219
+        "size": 219,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-resources-52d8566392d4558a.json"
+      },
+      {
+        "name": "art-resources-5d63d6ab37919855.bin",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-resources-5d63d6ab37919855.bin",
+        "present": true,
+        "sha256": "d000c406769a7464a4faad8dbc3b079c02e3a9ac6fb98e4488787ace0225b837",
+        "size": 553,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-resources-5d63d6ab37919855.bin"
       },
       {
         "name": "art-resources-5d63d6ab37919855.json",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-resources-5d63d6ab37919855.json",
+        "present": true,
         "sha256": "04fb6a3d75708a9bdf7b8560939ba814c1d08552dcd2a2819cdc35807f2b9ab7",
-        "size": 220
+        "size": 220,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-resources-5d63d6ab37919855.json"
+      },
+      {
+        "name": "art-target_health-54d6a96d31b17537.bin",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-target_health-54d6a96d31b17537.bin",
+        "present": true,
+        "sha256": "af21156bb317cd4f85d4979aa62d824eaa53a9c14b7a034107be1845d6850cec",
+        "size": 761,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-target_health-54d6a96d31b17537.bin"
       },
       {
         "name": "art-target_health-54d6a96d31b17537.json",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-target_health-54d6a96d31b17537.json",
+        "present": true,
         "sha256": "fd7f7acea3ecce2de868681ef35331fd544d820ee4cace7c3d62b1c37c85c1cf",
-        "size": 228
+        "size": 228,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-target_health-54d6a96d31b17537.json"
+      },
+      {
+        "name": "art-target_health-95995f57b90fe212.bin",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-target_health-95995f57b90fe212.bin",
+        "present": true,
+        "sha256": "7fb9c366139814d132e75f5b31076d988c081d906cc82c0710ccc8626ec0944a",
+        "size": 756,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-target_health-95995f57b90fe212.bin"
       },
       {
         "name": "art-target_health-95995f57b90fe212.json",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-target_health-95995f57b90fe212.json",
+        "present": true,
         "sha256": "ce604fe761ff4d94a499a594926499db26248d4b032f8c0f002e1831623f5be5",
-        "size": 227
+        "size": 227,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\art-target_health-95995f57b90fe212.json"
       },
       {
         "name": "index.json",
+        "packaged_as": "artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\index.json",
+        "present": true,
         "sha256": "753ca6678a823bfbaeacc6d62ffb2a72fe55fea8d5516270ed6ba74aa0ed4fb9",
-        "size": 3023
+        "size": 3023,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\235c6bf4-6662-4051-9fd9-16d0c09b36a2\\index.json"
+      }
+    ],
+    "qualification_artefact_files": [
+      {
+        "name": "art-baseline_observation-0b0b60f75f507500.bin",
+        "packaged_as": "artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-baseline_observation-0b0b60f75f507500.bin",
+        "present": true,
+        "sha256": "a21e7adad3fd058ea7969d890336bff08e7e89b3656b33e5ce9113675b7920c6",
+        "size": 1250,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-baseline_observation-0b0b60f75f507500.bin"
+      },
+      {
+        "name": "art-baseline_observation-0b0b60f75f507500.json",
+        "packaged_as": "artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-baseline_observation-0b0b60f75f507500.json",
+        "present": true,
+        "sha256": "ae8f4ab424520814193e09cd58fa5b3f0d90a75f6e460965c3ca6e239b2bde8b",
+        "size": 242,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-baseline_observation-0b0b60f75f507500.json"
+      },
+      {
+        "name": "art-reclamation_diagnostic-105de1335b6965f9.bin",
+        "packaged_as": "artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-105de1335b6965f9.bin",
+        "present": true,
+        "sha256": "ddda3606af9a9cc305c1ca84c3f8fae3c4093e83af947042104dad6cb1816d7b",
+        "size": 107028,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-105de1335b6965f9.bin"
+      },
+      {
+        "name": "art-reclamation_diagnostic-105de1335b6965f9.json",
+        "packaged_as": "artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-105de1335b6965f9.json",
+        "present": true,
+        "sha256": "cbdeffb8ecff25e995df3ee46a9fd5fc6a46ab6564aa110abf71c8e880eca2cf",
+        "size": 248,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-105de1335b6965f9.json"
+      },
+      {
+        "name": "art-reclamation_diagnostic-3e3ec3f811defd81.bin",
+        "packaged_as": "artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-3e3ec3f811defd81.bin",
+        "present": true,
+        "sha256": "c53704685356a3a43bb47256427e878af3452e803064a5655ca9dc27662fbb2e",
+        "size": 85433,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-3e3ec3f811defd81.bin"
+      },
+      {
+        "name": "art-reclamation_diagnostic-3e3ec3f811defd81.json",
+        "packaged_as": "artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-3e3ec3f811defd81.json",
+        "present": true,
+        "sha256": "d51f65b2791586d0ba6326106eb8b587dcc7751daf56bf3fde3cb23abcb2db40",
+        "size": 247,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-3e3ec3f811defd81.json"
+      },
+      {
+        "name": "art-reclamation_diagnostic-5f160692423234e1.bin",
+        "packaged_as": "artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-5f160692423234e1.bin",
+        "present": true,
+        "sha256": "2dbfd9cad078ac480966da43974732334000a37f66b6f02db1974520ecf47b34",
+        "size": 147864,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-5f160692423234e1.bin"
+      },
+      {
+        "name": "art-reclamation_diagnostic-5f160692423234e1.json",
+        "packaged_as": "artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-5f160692423234e1.json",
+        "present": true,
+        "sha256": "d455914e57d0e25d08b37ca3a913688477cd02d1a3025d6d7765619381ef5130",
+        "size": 248,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-5f160692423234e1.json"
+      },
+      {
+        "name": "art-reclamation_diagnostic-6e656fa866318604.bin",
+        "packaged_as": "artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-6e656fa866318604.bin",
+        "present": true,
+        "sha256": "5f9fc7403ec5f5d466d7ed9dc039ba0dd3ff75c06397e169bef2866e7f15e50c",
+        "size": 124733,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-6e656fa866318604.bin"
+      },
+      {
+        "name": "art-reclamation_diagnostic-6e656fa866318604.json",
+        "packaged_as": "artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-6e656fa866318604.json",
+        "present": true,
+        "sha256": "52cdc3194a44fb26bc0d284a34f13ce8f211cea0746388040f6c98a458f375cc",
+        "size": 248,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-6e656fa866318604.json"
+      },
+      {
+        "name": "art-reclamation_diagnostic-8b8dbf06dd3782de.bin",
+        "packaged_as": "artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-8b8dbf06dd3782de.bin",
+        "present": true,
+        "sha256": "9aad3037bf0eaf1445e1a890d435fb952a525ef4cc206e23197d0b0e79ac6ff6",
+        "size": 33932,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-8b8dbf06dd3782de.bin"
+      },
+      {
+        "name": "art-reclamation_diagnostic-8b8dbf06dd3782de.json",
+        "packaged_as": "artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-8b8dbf06dd3782de.json",
+        "present": true,
+        "sha256": "3c8cfaa94ceac866194af85415173cbb7459796d2422694e207d3813d65110b0",
+        "size": 247,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-8b8dbf06dd3782de.json"
+      },
+      {
+        "name": "art-reclamation_diagnostic-a5270e5373e7bb75.bin",
+        "packaged_as": "artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-a5270e5373e7bb75.bin",
+        "present": true,
+        "sha256": "b1f69a70d7fde9f20be610eccba7c2483ea88197db91be5886f7cb8470a47843",
+        "size": 114899,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-a5270e5373e7bb75.bin"
+      },
+      {
+        "name": "art-reclamation_diagnostic-a5270e5373e7bb75.json",
+        "packaged_as": "artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-a5270e5373e7bb75.json",
+        "present": true,
+        "sha256": "061ba3219c423fc410655ca6832beb900e280a9782b2aa29434d4d0d7347bfa1",
+        "size": 248,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-a5270e5373e7bb75.json"
+      },
+      {
+        "name": "art-reclamation_diagnostic-aab6aa4114dc9eb1.bin",
+        "packaged_as": "artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-aab6aa4114dc9eb1.bin",
+        "present": true,
+        "sha256": "14e11371b8afd90f53d452187fb1073d6c4d1d62fb4ea28bf68e262adcfd9e12",
+        "size": 72260,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-aab6aa4114dc9eb1.bin"
+      },
+      {
+        "name": "art-reclamation_diagnostic-aab6aa4114dc9eb1.json",
+        "packaged_as": "artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-aab6aa4114dc9eb1.json",
+        "present": true,
+        "sha256": "6e43936a9fd47cdc530daba4901d0e9b609c4e1dbca0560beb7bec08577119ef",
+        "size": 247,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-aab6aa4114dc9eb1.json"
+      },
+      {
+        "name": "art-reclamation_diagnostic-f72e69fbb2665668.bin",
+        "packaged_as": "artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-f72e69fbb2665668.bin",
+        "present": true,
+        "sha256": "7bb388ddbf037b639ab512f840ac58d4462f6a96d138d60156d0a58be2b6de1f",
+        "size": 89539,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-f72e69fbb2665668.bin"
+      },
+      {
+        "name": "art-reclamation_diagnostic-f72e69fbb2665668.json",
+        "packaged_as": "artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-f72e69fbb2665668.json",
+        "present": true,
+        "sha256": "5364d5ce174c60c5df18de495e04bd0a59eb8cde1b2ebe91f78f05c9e74eab44",
+        "size": 247,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\art-reclamation_diagnostic-f72e69fbb2665668.json"
+      },
+      {
+        "name": "index.json",
+        "packaged_as": "artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\index.json",
+        "present": true,
+        "sha256": "1399a20f9e217efd0b34dc7ecf74d34dcb52063fb3df353a137f597bf379f8de",
+        "size": 2250,
+        "source": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition\\artefacts\\053ba244-fbf4-4d33-8442-f1af7444f3f2\\index.json"
       }
     ]
   },
-  "limitations": [],
+  "limitations": [
+    "application discovery traffic isolation not independently evidenced beyond absence of a listener on TCP 30302"
+  ],
   "preservation": {
-    "registry_target_sha256": {
-      "amigaos31-a4000-ae-1": "d741e0d98924394e3d160d051931fd76e55c79048dc6c0be3cd412693b9e520e",
-      "amigaos31-a4000-indep-1": "e1d5567983556c947d64591d6b871f96e1be4db4befdeea78a9b28645236741f",
-      "amigaos31-a4000-indep-10": "b79751a958e9fd3a97b4b2feeb17e00ada06652b6f08d98bcab73f9e684f105d",
-      "amigaos31-a4000-indep-2": "e6d3eb94780263c6989daeefc65bcb94c5c29815fb57affa5d9e117b5a79bd3f",
-      "amigaos31-a4000-indep-3": "4679cb0d7568468e87bede986a7a51e12520a639f8cc095f9d3423539dec9a3c",
-      "amigaos31-a4000-indep-4": "2f246de4a640ae9193ba3b102a2018cfe0eb53938bf9be4262340b4d19506596",
-      "amigaos31-a4000-indep-5": "5c33ae1c71324700a134a9720ea555537eefd4178bab1e8d0b7bb97282d27789",
-      "amigaos31-a4000-indep-6": "d268a2fcf1e234218af0f64da280513bab98f711e2fd85c0f3d10ff6fc3cd0b9",
-      "amigaos31-a4000-indep-7": "f6faa344f8e8d654277af662a9de39133814b0ef4ca6a0d068d3c15d96e8a92d",
-      "amigaos31-a4000-indep-8": "c388a28d205bcca10865e69d58bc1605381a73b1bcd763df870c24736dc77802",
-      "amigaos31-a4000-indep-9": "176b547d67f54c1476b6d2629706c78f96a5bad28709330dd341f3722e4150a0",
-      "amigaos31-a4000-qualified-1": "0d46d5268e8f19c5b87407cca66e349fa0aea9a10654d2ac4d28fdce3ed15eb2",
-      "amigaos31-a4000-qualified-2": "3493590cb3810af6c3f5060bbb9ecde316c613bd6204966e024317fddb038835",
-      "amigaos31-a4000-qualified-3": "a6cbac35099a25e839624672a2f2200b6f0150eeaaaf9a9434960f4f67634901"
+    "schema": "apolloexplorer.ae_qualified_lifecycle_preservation.v1",
+    "verification_kind": "offline_read_only",
+    "comparison_kind": "retrospective_against_pr49_protected_digests",
+    "before_baseline": {
+      "kind": "previously_established_protected_digests",
+      "source": "docs\\discovery\\fixtures\\qualified-application-lifecycle-validation\\preservation\\protected-state-comparison.json",
+      "contemporaneous_ae_pre_objective_snapshot_present": false,
+      "note": "No AE-local contemporaneous pre-objective snapshot was retained. Historical digests are compared to the PR #49 protected-state comparison. Additive AE records are expected and identified by path."
     },
-    "disposition_target_sha256": {
-      "amigaos31-a4000-ae-1": "18cfffcade815bb14563f52a14925c623ec986786408a06edb94ba3d4b47bbe0",
-      "amigaos31-a4000-indep-10": "5f45543fa8ae083bf1990f6d29af48ec263b47814f4c3fa06f134c1b13d6e08f",
-      "amigaos31-a4000-indep-2": "14f717e69f8c81d922c4bb7f206ea653136dfd7529e6bea758b4c73e6a74a864",
-      "amigaos31-a4000-indep-3": "8a90cb0581dbb44119f42f55d1a9ad16515df18f58aeb47884f888b038765776",
-      "amigaos31-a4000-indep-4": "ea93bda9c0b5be28415b091fd7954bac7f250ed895bd8961d38df00b564fe723",
-      "amigaos31-a4000-indep-5": "29f189308b053723ec5a92b7125da1b99091b96f4ad7f5bbb1fde7607f4c6cc9",
-      "amigaos31-a4000-indep-6": "3bbab63c25090b1543250f8e03b70964fb1b3563f9a34f873db221c441565e58",
-      "amigaos31-a4000-indep-7": "2cd1d99aa8d6d5e02d7eb61362f8b12c0ffdfaf3d64963e801582d675cf7e6cb",
-      "amigaos31-a4000-indep-8": "505611b38bd59b2967d9ec7458f42fbef391afda113a0991bb76ff3bab130a19",
-      "amigaos31-a4000-indep-9": "d6567df3876530fa78cd24f4b90d8b4fbbbd41af5b521212201279a6e97465a6",
-      "amigaos31-a4000-qualified-1": "48b1939d568173bc3d00b3feac3f5ed23a4e86da1876c00642b835b646fcd54e",
-      "amigaos31-a4000-qualified-2": "c68979390b24b1a24e5e438fc9dd9dcb25286d3bcbe07250c3719462e16495b1",
-      "amigaos31-a4000-qualified-3": "dfd4d84b7af54c87acc84c0268bcf4f7313ed1628e9e266edd0479edb7934329"
+    "authority_anchor": {
+      "before": {
+        "path": "%LOCALAPPDATA%\\ATestFramework\\host-admission-authority.json",
+        "present": true,
+        "sha256": "d4fa3f88a2c62d2eff4c67940595014360d172f228aea225e36c4df782373577",
+        "source": "PR #49 established digest"
+      },
+      "after": {
+        "path": "C:\\Users\\drobo\\AppData\\Local\\ATestFramework\\host-admission-authority.json",
+        "path_template": "%LOCALAPPDATA%\\ATestFramework\\host-admission-authority.json",
+        "present": true,
+        "sha256": "d4fa3f88a2c62d2eff4c67940595014360d172f228aea225e36c4df782373577",
+        "expected_sha256": "d4fa3f88a2c62d2eff4c67940595014360d172f228aea225e36c4df782373577",
+        "matches_expected": true,
+        "recreated_or_relocated": false
+      },
+      "present_and_unchanged": true
     },
-    "qualified_3_registry_sha256": "a6cbac35099a25e839624672a2f2200b6f0150eeaaaf9a9434960f4f67634901",
-    "ae_1_disposition_sha256": "18cfffcade815bb14563f52a14925c623ec986786408a06edb94ba3d4b47bbe0",
-    "release_tags": [
-      "v0.1.0rc1",
-      "v0.1.0rc2"
-    ],
-    "reclaim_tolerance_bytes": 64,
-    "host_authority_anchor": {
-      "path": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\host-authority\\anchor.json",
-      "present": false,
-      "sha256": ""
+    "registry": {
+      "entries": [
+        {
+          "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-ae-1.json",
+          "present": true,
+          "before_sha256": null,
+          "after_sha256": "d741e0d98924394e3d160d051931fd76e55c79048dc6c0be3cd412693b9e520e",
+          "unchanged": null,
+          "additive_expected": true,
+          "comparison": "additive_ae_objective"
+        },
+        {
+          "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-indep-1.json",
+          "present": true,
+          "before_sha256": "e1d5567983556c947d64591d6b871f96e1be4db4befdeea78a9b28645236741f",
+          "after_sha256": "e1d5567983556c947d64591d6b871f96e1be4db4befdeea78a9b28645236741f",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-indep-10.json",
+          "present": true,
+          "before_sha256": "b79751a958e9fd3a97b4b2feeb17e00ada06652b6f08d98bcab73f9e684f105d",
+          "after_sha256": "b79751a958e9fd3a97b4b2feeb17e00ada06652b6f08d98bcab73f9e684f105d",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-indep-2.json",
+          "present": true,
+          "before_sha256": "e6d3eb94780263c6989daeefc65bcb94c5c29815fb57affa5d9e117b5a79bd3f",
+          "after_sha256": "e6d3eb94780263c6989daeefc65bcb94c5c29815fb57affa5d9e117b5a79bd3f",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-indep-3.json",
+          "present": true,
+          "before_sha256": "4679cb0d7568468e87bede986a7a51e12520a639f8cc095f9d3423539dec9a3c",
+          "after_sha256": "4679cb0d7568468e87bede986a7a51e12520a639f8cc095f9d3423539dec9a3c",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-indep-4.json",
+          "present": true,
+          "before_sha256": "2f246de4a640ae9193ba3b102a2018cfe0eb53938bf9be4262340b4d19506596",
+          "after_sha256": "2f246de4a640ae9193ba3b102a2018cfe0eb53938bf9be4262340b4d19506596",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-indep-5.json",
+          "present": true,
+          "before_sha256": "5c33ae1c71324700a134a9720ea555537eefd4178bab1e8d0b7bb97282d27789",
+          "after_sha256": "5c33ae1c71324700a134a9720ea555537eefd4178bab1e8d0b7bb97282d27789",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-indep-6.json",
+          "present": true,
+          "before_sha256": "d268a2fcf1e234218af0f64da280513bab98f711e2fd85c0f3d10ff6fc3cd0b9",
+          "after_sha256": "d268a2fcf1e234218af0f64da280513bab98f711e2fd85c0f3d10ff6fc3cd0b9",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-indep-7.json",
+          "present": true,
+          "before_sha256": "f6faa344f8e8d654277af662a9de39133814b0ef4ca6a0d068d3c15d96e8a92d",
+          "after_sha256": "f6faa344f8e8d654277af662a9de39133814b0ef4ca6a0d068d3c15d96e8a92d",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-indep-8.json",
+          "present": true,
+          "before_sha256": "c388a28d205bcca10865e69d58bc1605381a73b1bcd763df870c24736dc77802",
+          "after_sha256": "c388a28d205bcca10865e69d58bc1605381a73b1bcd763df870c24736dc77802",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-indep-9.json",
+          "present": true,
+          "before_sha256": "176b547d67f54c1476b6d2629706c78f96a5bad28709330dd341f3722e4150a0",
+          "after_sha256": "176b547d67f54c1476b6d2629706c78f96a5bad28709330dd341f3722e4150a0",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-qualified-1.json",
+          "present": true,
+          "before_sha256": "0d46d5268e8f19c5b87407cca66e349fa0aea9a10654d2ac4d28fdce3ed15eb2",
+          "after_sha256": "0d46d5268e8f19c5b87407cca66e349fa0aea9a10654d2ac4d28fdce3ed15eb2",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-qualified-2.json",
+          "present": true,
+          "before_sha256": "3493590cb3810af6c3f5060bbb9ecde316c613bd6204966e024317fddb038835",
+          "after_sha256": "3493590cb3810af6c3f5060bbb9ecde316c613bd6204966e024317fddb038835",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-qualified-3.json",
+          "present": true,
+          "before_sha256": "a6cbac35099a25e839624672a2f2200b6f0150eeaaaf9a9434960f4f67634901",
+          "after_sha256": "a6cbac35099a25e839624672a2f2200b6f0150eeaaaf9a9434960f4f67634901",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        }
+      ],
+      "missing_sources": [],
+      "historical_digests_unchanged": true,
+      "comparison_kind": "retrospective_against_pr49_protected_digests",
+      "note": "No contemporaneous AE pre-objective preservation snapshot was found under .atestframework/. Digests are compared retrospectively to the protected-state comparison published with ATestFramework PR #49."
+    },
+    "dispositions": {
+      "entries": [
+        {
+          "path": ".atestframework/host-state/disposable-lifecycle-acceptance/disposition/targets/disposable-amigaos-a4000.json",
+          "present": true,
+          "before_sha256": "6d56a4fd9cc734c021981e0c61e6873a97a7711481a4554705558dc956f7928b",
+          "after_sha256": "6d56a4fd9cc734c021981e0c61e6873a97a7711481a4554705558dc956f7928b",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/disposable-lifecycle-acceptance/preserved/20261206T041750Z/disposition/targets/disposable-amigaos-a4000.json",
+          "present": true,
+          "before_sha256": "b82f3f6359af63f8cd267ef84f11a92de63057ad66ba8a9a6803a2c9e7686f0f",
+          "after_sha256": "b82f3f6359af63f8cd267ef84f11a92de63057ad66ba8a9a6803a2c9e7686f0f",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/physical-enablement/disposition/targets/apollo-v4-sa-phys-1.json",
+          "present": true,
+          "before_sha256": "cad0659dd533f41703851839a1f45b9975ebc63172b31ceb054818af476d833d",
+          "after_sha256": "cad0659dd533f41703851839a1f45b9975ebc63172b31ceb054818af476d833d",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-indep-2/disposition/targets/amigaos31-a4000-indep-2.json",
+          "present": true,
+          "before_sha256": "14f717e69f8c81d922c4bb7f206ea653136dfd7529e6bea758b4c73e6a74a864",
+          "after_sha256": "14f717e69f8c81d922c4bb7f206ea653136dfd7529e6bea758b4c73e6a74a864",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-indep-3/disposition/targets/amigaos31-a4000-indep-3.json",
+          "present": true,
+          "before_sha256": "8a90cb0581dbb44119f42f55d1a9ad16515df18f58aeb47884f888b038765776",
+          "after_sha256": "8a90cb0581dbb44119f42f55d1a9ad16515df18f58aeb47884f888b038765776",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-indep-4/disposition/targets/amigaos31-a4000-indep-4.json",
+          "present": true,
+          "before_sha256": "ea93bda9c0b5be28415b091fd7954bac7f250ed895bd8961d38df00b564fe723",
+          "after_sha256": "ea93bda9c0b5be28415b091fd7954bac7f250ed895bd8961d38df00b564fe723",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-indep-5/disposition/targets/amigaos31-a4000-indep-5.json",
+          "present": true,
+          "before_sha256": "29f189308b053723ec5a92b7125da1b99091b96f4ad7f5bbb1fde7607f4c6cc9",
+          "after_sha256": "29f189308b053723ec5a92b7125da1b99091b96f4ad7f5bbb1fde7607f4c6cc9",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-indep-6/disposition/targets/amigaos31-a4000-indep-6.json",
+          "present": true,
+          "before_sha256": "3bbab63c25090b1543250f8e03b70964fb1b3563f9a34f873db221c441565e58",
+          "after_sha256": "3bbab63c25090b1543250f8e03b70964fb1b3563f9a34f873db221c441565e58",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-indep-7/disposition/targets/amigaos31-a4000-indep-7.json",
+          "present": true,
+          "before_sha256": "2cd1d99aa8d6d5e02d7eb61362f8b12c0ffdfaf3d64963e801582d675cf7e6cb",
+          "after_sha256": "2cd1d99aa8d6d5e02d7eb61362f8b12c0ffdfaf3d64963e801582d675cf7e6cb",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-indep-8/disposition/targets/amigaos31-a4000-indep-8.json",
+          "present": true,
+          "before_sha256": "505611b38bd59b2967d9ec7458f42fbef391afda113a0991bb76ff3bab130a19",
+          "after_sha256": "505611b38bd59b2967d9ec7458f42fbef391afda113a0991bb76ff3bab130a19",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-indep-9/disposition/targets/amigaos31-a4000-indep-9.json",
+          "present": true,
+          "before_sha256": "d6567df3876530fa78cd24f4b90d8b4fbbbd41af5b521212201279a6e97465a6",
+          "after_sha256": "d6567df3876530fa78cd24f4b90d8b4fbbbd41af5b521212201279a6e97465a6",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-indep-10/disposition/targets/amigaos31-a4000-indep-10.json",
+          "present": true,
+          "before_sha256": "5f45543fa8ae083bf1990f6d29af48ec263b47814f4c3fa06f134c1b13d6e08f",
+          "after_sha256": "5f45543fa8ae083bf1990f6d29af48ec263b47814f4c3fa06f134c1b13d6e08f",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-qualified-1/disposition/targets/amigaos31-a4000-qualified-1.json",
+          "present": true,
+          "before_sha256": "48b1939d568173bc3d00b3feac3f5ed23a4e86da1876c00642b835b646fcd54e",
+          "after_sha256": "48b1939d568173bc3d00b3feac3f5ed23a4e86da1876c00642b835b646fcd54e",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-qualified-2/disposition/targets/amigaos31-a4000-qualified-2.json",
+          "present": true,
+          "before_sha256": "c68979390b24b1a24e5e438fc9dd9dcb25286d3bcbe07250c3719462e16495b1",
+          "after_sha256": "c68979390b24b1a24e5e438fc9dd9dcb25286d3bcbe07250c3719462e16495b1",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-qualified-3/disposition/targets/amigaos31-a4000-qualified-3.json",
+          "present": true,
+          "before_sha256": "dfd4d84b7af54c87acc84c0268bcf4f7313ed1628e9e266edd0479edb7934329",
+          "after_sha256": "dfd4d84b7af54c87acc84c0268bcf4f7313ed1628e9e266edd0479edb7934329",
+          "unchanged": true,
+          "additive_expected": false,
+          "comparison": "retrospective_against_pr49_protected_digests"
+        },
+        {
+          "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-ae-1/disposition/targets/amigaos31-a4000-ae-1.json",
+          "present": true,
+          "before_sha256": null,
+          "after_sha256": "18cfffcade815bb14563f52a14925c623ec986786408a06edb94ba3d4b47bbe0",
+          "unchanged": null,
+          "additive_expected": true,
+          "comparison": "additive_ae_objective"
+        }
+      ],
+      "missing_sources": [],
+      "historical_digests_unchanged": true,
+      "comparison_kind": "retrospective_against_pr49_protected_digests",
+      "note": "No contemporaneous AE pre-objective preservation snapshot was found under .atestframework/. Digests are compared retrospectively to the protected-state comparison published with ATestFramework PR #49."
+    },
+    "release_tags": {
+      "after": {
+        "local": {
+          "v0.1.0rc1": {
+            "tag_object": "a2c483e91179c1c5607aca70dd207100da0602d1",
+            "peeled_commit": "43efdd771319486e8be4b70942690a7b6ae0a4ec"
+          },
+          "v0.1.0rc2": {
+            "tag_object": "6c5259a9dea78f79c8f8662897d945ea7f602ea8",
+            "peeled_commit": "468cf49deda5b11bc592c0d3a2207b1332f1b11c"
+          }
+        },
+        "remote": {
+          "refs/tags/v0.1.0rc1": "a2c483e91179c1c5607aca70dd207100da0602d1",
+          "refs/tags/v0.1.0rc1^{}": "43efdd771319486e8be4b70942690a7b6ae0a4ec",
+          "refs/tags/v0.1.0rc2": "6c5259a9dea78f79c8f8662897d945ea7f602ea8",
+          "refs/tags/v0.1.0rc2^{}": "468cf49deda5b11bc592c0d3a2207b1332f1b11c"
+        }
+      },
+      "before": {
+        "local": {
+          "v0.1.0rc1": {
+            "peeled_commit": "43efdd771319486e8be4b70942690a7b6ae0a4ec",
+            "tag_object": "a2c483e91179c1c5607aca70dd207100da0602d1"
+          },
+          "v0.1.0rc2": {
+            "peeled_commit": "468cf49deda5b11bc592c0d3a2207b1332f1b11c",
+            "tag_object": "6c5259a9dea78f79c8f8662897d945ea7f602ea8"
+          }
+        },
+        "remote": {
+          "refs/tags/v0.1.0rc1": "a2c483e91179c1c5607aca70dd207100da0602d1",
+          "refs/tags/v0.1.0rc1^{}": "43efdd771319486e8be4b70942690a7b6ae0a4ec",
+          "refs/tags/v0.1.0rc2": "6c5259a9dea78f79c8f8662897d945ea7f602ea8",
+          "refs/tags/v0.1.0rc2^{}": "468cf49deda5b11bc592c0d3a2207b1332f1b11c"
+        }
+      },
+      "unchanged": true
+    },
+    "reclaim_tolerance": {
+      "bytes": 64,
+      "source": "src/atestframework/lifecycle/application_lifecycle.py",
+      "source_sha256": "113df929f9172663975fbfb4912231cd9af52c0db076e58c00ae6c465fed0078",
+      "matches_expected": true,
+      "unchanged_at_64_bytes": true
     },
     "historical_289d6efd_reclassified": false,
     "ae_1_remains_tainted": true,
-    "qualified_3_preserved_as_control": true
-  },
-  "network_isolation_from_preflight": [
-    {
-      "check": "required_imports",
-      "passed": true,
-      "detail": {
-        "atestframework": "D:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Lib\\site-packages\\atestframework\\__init__.py",
-        "atestframework.session.cli": "D:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Lib\\site-packages\\atestframework\\session\\cli.py",
-        "atestframework.qualification_profile": "D:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Lib\\site-packages\\atestframework\\qualification_profile.py",
-        "PIL": "D:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Lib\\site-packages\\PIL\\__init__.py",
-        "PIL.Image": "D:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Lib\\site-packages\\PIL\\Image.py",
-        "capstone": "D:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Lib\\site-packages\\capstone\\__init__.py",
-        "packaging": "D:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Lib\\site-packages\\packaging\\__init__.py"
-      }
-    },
-    {
-      "check": "ae_network_isolation",
-      "passed": true,
-      "detail": {
-        "listen_port": 30302,
-        "open": false
-      }
-    },
-    {
-      "check": "registered_endpoint_isolation",
-      "passed": true,
-      "detail": {
-        "machine_id": "amigaos31-a4000-ae-1",
-        "endpoint_host": "127.0.0.1",
-        "endpoint_port": 16815,
-        "permitted_adapters": [
-          "disposable_lifecycle",
-          "confined_echo_shell",
-          "ae_application_lifecycle"
-        ],
-        "objective_id": "APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE"
-      }
+    "qualified_3_preserved_as_control": true,
+    "winuae": {
+      "process_ids": [],
+      "note": "confirmed separately at packaging time"
     }
-  ]
+  },
+  "network_isolation": {
+    "source": "D:\\Development\\per\\ApolloExplorer\\atest\\evidence\\adoption\\runs\\preflight-ae-1.json",
+    "listen_port_30302_absent": true,
+    "application_discovery_traffic_isolated": null,
+    "evidence": [
+      {
+        "check": "required_imports",
+        "passed": true,
+        "detail": {
+          "atestframework": "D:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Lib\\site-packages\\atestframework\\__init__.py",
+          "atestframework.session.cli": "D:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Lib\\site-packages\\atestframework\\session\\cli.py",
+          "atestframework.qualification_profile": "D:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Lib\\site-packages\\atestframework\\qualification_profile.py",
+          "PIL": "D:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Lib\\site-packages\\PIL\\__init__.py",
+          "PIL.Image": "D:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Lib\\site-packages\\PIL\\Image.py",
+          "capstone": "D:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Lib\\site-packages\\capstone\\__init__.py",
+          "packaging": "D:\\Development\\per\\ApolloExplorer\\atest\\.venv-win\\Lib\\site-packages\\packaging\\__init__.py"
+        }
+      },
+      {
+        "check": "ae_network_isolation",
+        "passed": true,
+        "detail": {
+          "listen_port": 30302,
+          "open": false
+        }
+      },
+      {
+        "check": "registered_endpoint_isolation",
+        "passed": true,
+        "detail": {
+          "machine_id": "amigaos31-a4000-ae-1",
+          "endpoint_host": "127.0.0.1",
+          "endpoint_port": 16815,
+          "permitted_adapters": [
+            "disposable_lifecycle",
+            "confined_echo_shell",
+            "ae_application_lifecycle"
+          ],
+          "objective_id": "APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE"
+        }
+      }
+    ],
+    "assessment": "Preflight verified that TCP 30302 had no listener (ae_network_isolation passed=True). No retained evidence independently demonstrates that ApolloExplorer application discovery traffic was isolated beyond that listen-port check."
+  }
 }

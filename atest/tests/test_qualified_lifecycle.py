@@ -21,6 +21,22 @@ def _write_json(path: Path, value: dict) -> None:
     path.write_text(json.dumps(value), encoding="utf-8")
 
 
+def _verified_teardown() -> dict:
+    return {
+        "teardown_verified": True,
+        "endpoint_free": True,
+        "teardown": {
+            "verified": True,
+            "process_gone": True,
+            "descendants_gone": True,
+            "endpoint_released": True,
+            "endpoint_listeners_after": [],
+            "errors": [],
+            "record_errors": [],
+        },
+    }
+
+
 def _qualification_fixture(
     root: Path,
     *,
@@ -143,7 +159,7 @@ def test_failed_qualification_blocks_application() -> None:
                 "application_contacted_when_blocked": False,
             },
             "application": {},
-            "managed_session": {"teardown_verified": True},
+            "managed_session": _verified_teardown(),
         }
     )
     assert verdict["verdict"] == acceptance.REJECTED
@@ -185,6 +201,7 @@ def test_historical_209728_reclaim_remains_negative_reference() -> None:
                     "infrastructure": "COMPLETED",
                     "cleanup": "CLEANUP_FAILED",
                     "tainted": True,
+                    "evidence_completeness": "COMPLETE",
                     "stages": stages,
                 },
                 "evidence": {
@@ -194,7 +211,7 @@ def test_historical_209728_reclaim_remains_negative_reference() -> None:
                 "evidence_problems": [],
                 "disposition_after": "TAINTED",
             },
-            "managed_session": {"teardown_verified": True},
+            "managed_session": _verified_teardown(),
         }
     )
     assert delta == 209728
@@ -219,6 +236,7 @@ def test_functional_pass_requires_measured_reclaim_within_tolerance() -> None:
                 "infrastructure": "COMPLETED",
                 "cleanup": "CLEAN",
                 "tainted": False,
+                "evidence_completeness": "COMPLETE",
                 "stages": stages,
             },
             "evidence": {
@@ -228,7 +246,7 @@ def test_functional_pass_requires_measured_reclaim_within_tolerance() -> None:
             "evidence_problems": [],
             "disposition_after": "CLEAN",
         },
-        "managed_session": {"teardown_verified": True},
+        "managed_session": _verified_teardown(),
     }
     assert acceptance.assess(base)["verdict"] == acceptance.FUNCTIONAL_PASS
     bad = json.loads(json.dumps(base))
@@ -290,11 +308,91 @@ def test_foreign_run_artefacts_are_refused(tmp_path: Path) -> None:
 
 
 def test_durable_application_evidence_contract(tmp_path: Path) -> None:
+    from atestframework.adapt.application_ready_baseline import (
+        build_application_ready_record,
+        build_qualification_evidence_record,
+        build_qualified_environment_admission,
+    )
     from atestframework.lifecycle.durable_artefacts import DurableRetainedArtefactStore
 
     disposition = tmp_path / "disposition"
     run_id = "application-run"
+    qualification_run = "qualification-run"
     machine_id = "fresh-ae"
+    session_id = "session-1"
+    profile_id = "test-profile"
+    memory = {"total_free": 1000, "chip_free": 400, "fast_free": 600}
+    markers = {
+        "live_baseline_artefact_id": "baseline-id",
+        "live_baseline_content_digest": "a" * 64,
+        "live_baseline_observed_at_utc": "2026-12-08T00:00:00Z",
+        "live_baseline_observer": "sysinfo.total_free",
+        "live_baseline_provenance_source": "registered_disposable_current_run",
+        "live_baseline_provenance_tier": "observed",
+        "live_baseline_run_id": qualification_run,
+        "live_baseline_session_id": session_id,
+        "live_baseline_target_id": machine_id,
+        "live_current_run_observation": True,
+    }
+    qualification_evidence = build_qualification_evidence_record(
+        evidence_id=f"{qualification_run}:qualification",
+        profile_id=profile_id,
+        initialisation={"verdict": "ACCEPT"},
+        qualification={"verdict": "ACCEPT"},
+        framework_resources={"verdict": "ACCEPT"},
+        run_id=qualification_run,
+        objective_id=runner.OBJECTIVE_ID,
+        target_id=machine_id,
+        operating_system="AmigaOS 3.1",
+        route_id="test-route",
+        boot_id=session_id,
+        session_id=session_id,
+    )
+    cold_admission = {
+        "schema": "atestframework.live_baseline_admission.v1",
+        "run_id": qualification_run,
+        "target_id": machine_id,
+        "session_id": session_id,
+        "objective_id": runner.OBJECTIVE_ID,
+        "free_bytes": 1000,
+        "markers": markers,
+    }
+    qualified_admission = build_qualified_environment_admission(
+        qualification_evidence=qualification_evidence,
+        cold_baseline=memory,
+        cold_baseline_provenance=cold_admission,
+        profile_id=profile_id,
+    )
+    ready_record = build_application_ready_record(
+        memory,
+        profile_id=profile_id,
+        qualification_evidence=qualification_evidence,
+        cold_baseline=memory,
+        observed_at="2026-12-08T00:01:00Z",
+        run_id=qualification_run,
+        objective_id=runner.OBJECTIVE_ID,
+        target_id=machine_id,
+        operating_system="AmigaOS 3.1",
+        route_id="test-route",
+        boot_id=session_id,
+        session_id=session_id,
+    )
+    application_markers = dict(markers)
+    application_markers.update(
+        live_baseline_run_id=run_id,
+        live_baseline_artefact_id="application-baseline-id",
+        live_baseline_content_digest="b" * 64,
+        live_baseline_observed_at_utc="2026-12-08T00:01:00Z",
+    )
+    live_admission = {
+        "schema": "atestframework.live_baseline_admission.v1",
+        "run_id": run_id,
+        "target_id": machine_id,
+        "session_id": session_id,
+        "objective_id": runner.OBJECTIVE_ID,
+        "free_bytes": 1000,
+        "markers": application_markers,
+    }
     _write_json(
         disposition / "runs" / run_id / "result.json",
         {"run_id": run_id, "functional": "PASS"},
@@ -306,15 +404,11 @@ def test_durable_application_evidence_contract(tmp_path: Path) -> None:
         / "evidence"
         / "application_ready_baseline_admission.json",
         {
+            "schema": "atestframework.application_ready_baseline_admission.v1",
             "application_run_id": run_id,
-            "record": {
-                "target_id": machine_id,
-                "session_id": "session-1",
-                "objective_id": runner.OBJECTIVE_ID,
-                "run_id": "qualification-run",
-                "qualification_evidence_id": "qualification-run:qualification",
-                "reading": {"total_free": 1000},
-            },
+            "record": ready_record,
+            "live_baseline_admission": live_admission,
+            "qualified_environment_admission": qualified_admission,
         },
     )
     _write_json(
@@ -323,70 +417,105 @@ def test_durable_application_evidence_contract(tmp_path: Path) -> None:
         / run_id
         / "evidence"
         / "live_baseline_admission.json",
-        {
-            "run_id": run_id,
-            "target_id": machine_id,
-            "session_id": "session-1",
-            "objective_id": runner.OBJECTIVE_ID,
-            "free_bytes": 1000,
-            "markers": {"live_baseline_target_id": machine_id},
-        },
+        live_admission,
     )
     store = DurableRetainedArtefactStore(
         root=disposition / "artefacts" / run_id
     )
     setattr(store, "require_semantic_payloads", True)
+    owned = sorted(acceptance.EXPECTED_OWNED_PATHS)
     sequence = [
-        ("baseline_observation", "baseline", {"free_bytes": 1000}),
-        ("application_ready_baseline", "baseline", {"observed": True}),
-        ("filesystem", "execute", {"presence_status": "present", "still_present": ["RAM:x"]}),
+        ("baseline_observation", "baseline", {"free_bytes": 1000}, {"observed": True}),
         (
-            "target_health",
-            "execute",
-            {"software_failure_tokens_present": False, "observation_quality": "ok"},
-        ),
-        (
-            "process_termination",
-            "execute",
+            "application_ready_baseline",
+            "baseline",
             {
-                "shutdown_protocol_verified": True,
-                "orderly_shutdown_acknowledged": True,
-                "listen_port_open": False,
-                "classification": "ORDERLY",
+                "record": ready_record,
+                "qualified_environment_admission": qualified_admission,
+                "qualified_environment_admission_digest": qualified_admission[
+                    "content_digest"
+                ],
             },
-        ),
-        ("resources", "execute", {"baseline_free_bytes": 1000, "final_free_bytes": 900, "reclaim_delta_bytes": 100}),
-        (
-            "filesystem",
-            "post_cleanup",
-            {"presence_status": "confirmed_absent", "still_present": []},
-        ),
-        (
-            "target_health",
-            "post_cleanup",
-            {"software_failure_tokens_present": False},
-        ),
-        (
-            "process_termination",
-            "post_cleanup",
-            {
-                "listen_port_open": False,
-                "classification": "ORDERLY",
-                "orderly_shutdown_acknowledged": True,
-            },
-        ),
-        (
-            "resources",
-            "post_cleanup",
-            {
-                "baseline_free_bytes": 1000,
-                "final_free_bytes": 1000,
-                "reclaim_delta_bytes": 0,
-            },
+            {"observed": True},
         ),
     ]
-    for domain, stage, raw in sequence:
-        store.retain(
+    for path in owned:
+        sequence.append(
+            (
+                "filesystem",
+                "execute",
+                {
+                    "event": "acquisition",
+                    "path": path,
+                    "presence_status": "present",
+                    "error": "",
+                },
+                {"owned_paths": [path], "still_present": [path]},
+            )
+        )
+    stage_records: dict[str, list[dict]] = {"execute": [], "post_cleanup": []}
+    admission_records: dict[str, object] = {}
+    for stage, still, final in (
+        ("execute", owned, 900),
+        ("post_cleanup", [], 1000),
+    ):
+        sequence.extend(
+            [
+                (
+                    "target_health",
+                    stage,
+                    {
+                        "software_failure_tokens_present": False,
+                        "observation_quality": "verified_healthy",
+                        "screen_text_excerpt": "Workbench healthy",
+                    },
+                    {"healthy": True, "software_failure_detected": False},
+                ),
+                (
+                    "process_termination",
+                    stage,
+                    {
+                        "shutdown_protocol_verified": True,
+                        "orderly_shutdown_acknowledged": True,
+                        "listen_port_open": False,
+                        "classification": "ORDERLY",
+                        "tasks_observation_ok": True,
+                        "echo_task_present": False,
+                        "rc": 0,
+                        "oracle_ok": True,
+                        "outcome": "PASS",
+                        "fresh_final_observation": True,
+                    },
+                    {
+                        "classification": "ORDERLY",
+                        "orderly_shutdown_acknowledged": True,
+                    },
+                ),
+                (
+                    "filesystem",
+                    stage,
+                    {
+                        "presence_status": "confirmed_absent"
+                        if stage == "post_cleanup"
+                        else "present",
+                        "still_present": still,
+                    },
+                    {"owned_paths": owned, "still_present": still},
+                ),
+                (
+                    "resources",
+                    stage,
+                    {
+                        "baseline_free_bytes": 1000,
+                        "final_free_bytes": final,
+                        "reclaim_delta_bytes": abs(1000 - final),
+                    },
+                    {"baseline_free_bytes": 1000, "final_free_bytes": final},
+                ),
+            ]
+        )
+    for domain, stage, raw, semantic in sequence:
+        record = store.retain(
             domain=domain,
             payload={
                 "binding": {
@@ -394,14 +523,122 @@ def test_durable_application_evidence_contract(tmp_path: Path) -> None:
                     "target_id": machine_id
                     if domain in {"baseline_observation", "application_ready_baseline"}
                     else acceptance.APPLICATION_WORKLOAD_TARGET_ID,
-                    "session_id": "session-1",
+                    "session_id": session_id,
                     "objective_id": runner.OBJECTIVE_ID,
                     "verification_stage": stage,
                 },
                 "raw": raw,
-                "semantic": {"observed": True, "still_present": raw.get("still_present", [])},
+                "semantic": semantic,
             },
         )
+        if domain in {"baseline_observation", "application_ready_baseline"}:
+            admission_records[domain] = record
+        if domain in {"target_health", "process_termination", "filesystem", "resources"} and not (
+            domain == "filesystem" and raw.get("event") == "acquisition"
+        ):
+            stage_records[stage].append(
+                {
+                    "domain": domain,
+                    "artefact_id": record.artefact_id,
+                    "content_digest": record.content_digest,
+                    "captured_seq": record.captured_seq,
+                }
+            )
+
+    baseline_record = admission_records["baseline_observation"]
+    ready_artefact_record = admission_records["application_ready_baseline"]
+    application_markers.update(
+        live_baseline_artefact_id=baseline_record.artefact_id,
+        live_baseline_content_digest=baseline_record.content_digest,
+    )
+    live_admission["markers"] = application_markers
+    _write_json(
+        disposition
+        / "runs"
+        / run_id
+        / "evidence"
+        / "live_baseline_admission.json",
+        live_admission,
+    )
+    _write_json(
+        disposition
+        / "runs"
+        / run_id
+        / "evidence"
+        / "application_ready_baseline_admission.json",
+        {
+            "schema": "atestframework.application_ready_baseline_admission.v1",
+            "application_run_id": run_id,
+            "record": ready_record,
+            "artefact": {
+                "artefact_id": ready_artefact_record.artefact_id,
+                "content_digest": ready_artefact_record.content_digest,
+            },
+            "live_baseline_admission": live_admission,
+            "qualified_environment_admission": qualified_admission,
+        },
+    )
+
+    def lifecycle(stage: str) -> dict:
+        post = stage == "post_cleanup"
+        return {
+            "startup": {"completed": True, "observer": "test", "adapter_claimed_ok": True},
+            "readiness": {"completed": True, "observer": "test", "adapter_claimed_ok": True},
+            "execution": {"completed": True, "observer": "test", "adapter_claimed_ok": True},
+            "shutdown": {"completed": True, "observer": "test", "adapter_claimed_ok": True},
+            "reclamation": {"completed": post, "observer": "test", "adapter_claimed_ok": post},
+            "target_health": {
+                "observed": True,
+                "healthy": True,
+                "software_failure_detected": False,
+                "software_failure_code": None,
+                "observer": "test",
+            },
+            "termination": {
+                "observed": True,
+                "classification": "ORDERLY",
+                "listen_port_open": False,
+                "orderly_shutdown_acknowledged": True,
+                "observer": "test",
+            },
+            "filesystem": {
+                "observed": True,
+                "owned_paths": owned,
+                "still_present": [] if post else owned,
+                "observer": "test",
+            },
+            "resources": {
+                "observed": True,
+                "baseline_free_bytes": 1000,
+                "final_free_bytes": 1000 if post else 900,
+                "tolerance_bytes": 64,
+                "observer": "test",
+            },
+            "provenance": "observed",
+            "verification_stage": stage,
+            "run_id": run_id,
+            "objective_id": runner.OBJECTIVE_ID,
+            "target_id": acceptance.APPLICATION_WORKLOAD_TARGET_ID,
+            "session_id": session_id,
+            "session_owned_paths": owned,
+            "observation_artefacts": stage_records[stage],
+            "adapter_declared_success": True,
+        }
+
+    evidence_dir = disposition / "runs" / run_id / "evidence"
+    _write_json(
+        evidence_dir / "05_application_lifecycle.json",
+        {"payload": lifecycle("execute")},
+    )
+    _write_json(
+        evidence_dir / "08_application_lifecycle_final.json",
+        {
+            "payload": {
+                "evidence": lifecycle("post_cleanup"),
+                "runner_session_owned_paths": owned,
+            }
+        },
+    )
     facts, problems = acceptance.inspect_application_evidence(
         disposition,
         run_id,
@@ -411,6 +648,214 @@ def test_durable_application_evidence_contract(tmp_path: Path) -> None:
     )
     assert problems == [], problems
     assert facts["reclaim_delta_bytes"] == 0
+    stages = [
+        {
+            "stage": n,
+            "name": f"s{n}",
+            "status": "completed",
+            "detail": "",
+        }
+        for n in range(1, 10)
+    ]
+    verdict = acceptance.assess(
+        {
+            "qualification": {
+                "accepted": True,
+                "evidence_problems": [],
+                "application_contacted_when_blocked": False,
+            },
+            "application": {
+                "result": {
+                    "functional": "PASS",
+                    "infrastructure": "COMPLETED",
+                    "cleanup": "CLEAN",
+                    "evidence_completeness": "COMPLETE",
+                    "tainted": False,
+                    "stages": stages,
+                },
+                "evidence": {
+                    "reclaim_delta_bytes": facts["reclaim_delta_bytes"],
+                    "non_reclaim_evidence_problems": facts.get(
+                        "non_reclaim_evidence_problems"
+                    )
+                    or [],
+                },
+                "evidence_problems": problems,
+                "disposition_after": "CLEAN",
+            },
+            "managed_session": _verified_teardown(),
+        }
+    )
+    assert verdict["verdict"] == acceptance.FUNCTIONAL_PASS
+
+
+def test_consumer_prepare_generates_durable_acquisition_evidence(tmp_path: Path) -> None:
+    """Consumer adapter retain → store load → inspect refuse incomplete set."""
+    from contextlib import contextmanager
+
+    from atestframework.lifecycle.durable_artefacts import DurableRetainedArtefactStore
+    from atestframework.model.types import Operation
+
+    fs: dict[str, object] = {}
+
+    def list_dir(path: str):
+        p = path.rstrip("/")
+        if p == "RAM:":
+            children = [
+                k for k in fs if k.startswith("RAM:") and "/" not in k[4:]
+            ]
+            return [
+                {"name": c[4:], "type": "DIR" if fs[c] is None else "FILE"}
+                for c in children
+            ]
+        if p not in fs:
+            raise FileNotFoundError("object not found")
+        prefix = p + "/"
+        children = [
+            k[len(prefix) :]
+            for k in fs
+            if k.startswith(prefix) and "/" not in k[len(prefix) :]
+        ]
+        return [
+            {"name": c, "type": "DIR" if fs[prefix + c] is None else "FILE"}
+            for c in children
+        ]
+
+    @contextmanager
+    def fake_helpers(*, screen: bool = False):
+        yield {
+            "list_dir": list_dir,
+            "mkdir": lambda path: fs.__setitem__(path.rstrip("/"), None),
+            "put_bytes": lambda data, path: fs.__setitem__(path.rstrip("/"), data),
+            "delete": lambda path: fs.pop(path.rstrip("/"), None),
+        }
+
+    import ae_application_lifecycle_adapter as app_mod
+
+    disposition = tmp_path / "disposition"
+    run_id = "prepare-run"
+    store_root = disposition / "artefacts" / run_id
+    adapter = app_mod.AeApplicationLifecycleAdapter(
+        host="127.0.0.1",
+        port=16801,
+        roster="127.0.0.1",
+        key="k",
+        durable_artefact_root=store_root.parent,
+        objective_authorised=True,
+        allow_unregistered_offline_test=True,
+    )
+    adapter.bind_lifecycle_run_context(
+        run_id=run_id,
+        objective_id=runner.OBJECTIVE_ID,
+        target_id="amigaos31-a4000-ae-1",
+        session_id="session-1",
+    )
+    adapter._helpers = fake_helpers  # type: ignore[method-assign]
+    adapter._before_contact = lambda: None  # type: ignore[method-assign]
+    adapter._port_open = lambda _p: False  # type: ignore[method-assign]
+    adapter.read_resources = lambda: type("S", (), {"free_bytes": 1000})()  # type: ignore[method-assign]
+    adapter.prepare(
+        (Operation(op="mkdir", args={"path": app_mod.SESSION_PATH}),),
+        max_scratch_bytes=1024,
+    )
+    store = DurableRetainedArtefactStore.load(store_root)
+    acquisitions = [
+        record
+        for record in store._records.values()
+        if record.domain == "filesystem"
+    ]
+    assert len(acquisitions) == 1
+    _write_json(disposition / "runs" / run_id / "result.json", {"run_id": run_id})
+    _facts, problems = acceptance.inspect_application_evidence(
+        disposition,
+        run_id,
+        machine_id="amigaos31-a4000-ae-1",
+        session_id="session-1",
+        objective_id=runner.OBJECTIVE_ID,
+    )
+    assert problems, "incomplete consumer evidence must not pass inspection"
+    assert any("missing required stages" in p or "role counts" in p for p in problems)
+
+
+def test_retained_live_run_refuses_ambiguous_acquisitions(tmp_path: Path) -> None:
+    import shutil
+
+    package = (
+        ATEST
+        / "docs"
+        / "evidence"
+        / "ae-qualified-lifecycle-acceptance"
+    )
+    run_id = "235c6bf4-6662-4051-9fd9-16d0c09b36a2"
+    session_id = "disposable-amigaos31-a4000-ae-1-58d2e14aa478"
+    disposition = tmp_path / "disposition"
+    run_dir = disposition / "runs" / run_id
+    evidence_dir = run_dir / "evidence"
+    evidence_dir.mkdir(parents=True)
+    shutil.copy2(package / "files" / "application_result.json", run_dir / "result.json")
+    for source, destination in (
+        ("application_ready_admission.json", "application_ready_baseline_admission.json"),
+        ("live_baseline_admission.json", "live_baseline_admission.json"),
+        ("lifecycle_execute.json", "05_application_lifecycle.json"),
+        ("lifecycle_final.json", "08_application_lifecycle_final.json"),
+    ):
+        shutil.copy2(package / "files" / source, evidence_dir / destination)
+    shutil.copytree(
+        package / "artefacts" / run_id,
+        disposition / "artefacts" / run_id,
+    )
+
+    facts, problems = acceptance.inspect_application_evidence(
+        disposition,
+        run_id,
+        machine_id="amigaos31-a4000-ae-1",
+        session_id=session_id,
+        objective_id=runner.OBJECTIVE_ID,
+    )
+    assert facts["reclaim_delta_bytes"] == 176
+    assert sum("ambiguous or inconsistent acquisition" in p for p in problems) == 2
+    assert all("target_id binding refused" not in p for p in problems)
+
+
+def test_incomplete_teardown_and_non_reclaim_defect_are_rejected() -> None:
+    stages = [
+        {
+            "stage": n,
+            "name": f"s{n}",
+            "status": "failed" if n == 8 else "completed",
+            "detail": "",
+        }
+        for n in range(1, 10)
+    ]
+    summary = {
+        "qualification": {
+            "accepted": True,
+            "evidence_problems": [],
+            "application_contacted_when_blocked": False,
+        },
+        "application": {
+            "result": {
+                "functional": "FAIL",
+                "infrastructure": "COMPLETED",
+                "cleanup": "CLEANUP_FAILED",
+                "evidence_completeness": "COMPLETE",
+                "tainted": True,
+                "stages": stages,
+            },
+            "evidence": {
+                "reclaim_delta_bytes": 176,
+                "non_reclaim_evidence_problems": ["filesystem ownership ambiguous"],
+            },
+            "evidence_problems": ["filesystem ownership ambiguous"],
+            "disposition_after": "TAINTED",
+        },
+        "managed_session": _verified_teardown(),
+    }
+    assert acceptance.assess(summary)["verdict"] == acceptance.REJECTED
+    summary["application"]["evidence"]["non_reclaim_evidence_problems"] = []
+    summary["application"]["evidence_problems"] = []
+    summary["managed_session"]["teardown"]["descendants_gone"] = False
+    assert acceptance.assess(summary)["verdict"] == acceptance.REJECTED
 
 
 def test_outside_session_refusal_classifier() -> None:

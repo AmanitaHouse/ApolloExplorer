@@ -923,8 +923,13 @@ class AeApplicationLifecycleAdapter:
             if op.op.lower() != "rmdir":
                 raise CleanupError("ae lifecycle cleanup admits rmdir only")
             path = _norm_dir(str(op.args.get("path", "")))
-            if path != SESSION_PATH or path not in self.owned_paths:
+            if path != SESSION_PATH:
                 raise CleanupError(f"refusing cleanup of unowned path {path}")
+            if path not in self.owned_paths and self.owned_workspace_parent is None:
+                raise CleanupError(f"refusing cleanup of unowned path {path}")
+            # A prepare failure can leave only the parent acquired.  The sealed
+            # session cleanup operation still authorises release of that
+            # specifically tracked parent.
             authorised_session = True
 
         # Session-owned server still listening (failed run): orderly stop first.
@@ -1498,26 +1503,34 @@ class AeApplicationLifecycleAdapter:
         error: str,
         absence_basis: str,
     ) -> None:
-        record = self.artefact_store.retain(
-            domain="filesystem",
-            payload={
-                "binding": self._binding_dict(VerificationStage.EXECUTE.value),
-                "raw": {
-                    "event": "acquisition",
-                    "path": path,
-                    "authorised_op": authorised_op,
-                    "observed_at": _utc_now(),
-                    "presence_status": presence_status,
-                    "error": error,
-                    "absence_basis": absence_basis,
-                },
-                "semantic": {"owned_paths": [path], "still_present": [path]},
-            },
-        )
+        # Track ownership before durable retention so a later retain failure
+        # cannot leave an untracked created path behind.
         self.paths.add(path)
         self.owned_paths.add(path)
         if path not in self._acquired_dirs:
             self._acquired_dirs.append(path)
+        try:
+            record = self.artefact_store.retain(
+                domain="filesystem",
+                payload={
+                    "binding": self._binding_dict(VerificationStage.EXECUTE.value),
+                    "raw": {
+                        "event": "acquisition",
+                        "path": path,
+                        "authorised_op": authorised_op,
+                        "observed_at": _utc_now(),
+                        "presence_status": presence_status,
+                        "error": error,
+                        "absence_basis": absence_basis,
+                    },
+                    "semantic": {"owned_paths": [path], "still_present": [path]},
+                },
+            )
+        except Exception as exc:  # noqa: BLE001
+            raise AdapterError(
+                f"durable acquisition retention failed for {path} after ownership "
+                f"was established; cleanup must still release it ({exc})"
+            ) from exc
         self.pending_acquisitions.append(
             VerifiedAcquisition(
                 path=path,
@@ -1572,61 +1585,55 @@ class AeApplicationLifecycleAdapter:
             pass
 
     def _delete_owned_tree(self, helpers: dict[str, Any], path: str) -> None:
-        """Delete an owned directory tree (children first); never touch unowned roots."""
+        """Delete only the fixed children created by this workload."""
         if path not in self.owned_paths and path not in self._acquired_dirs:
             raise CleanupError(f"refusing tree delete of unowned path {path}")
-        state, _ = self._probe_path(helpers, path)
-        if state == "absent":
-            return
+        allowed = {
+            SERVER_DIR.rstrip("/"): {"ApolloExplorerSrv": "file"},
+            str(FIXTURE_DIR).rstrip("/"): {
+                "marker.txt": "file",
+                "subdir": "empty_dir",
+            },
+        }.get(path.rstrip("/"))
+        if allowed is None:
+            raise CleanupError(f"no fixed cleanup manifest for owned tree {path}")
         try:
-            entries = helpers["list_dir"](path) or []
+            entries = list(helpers["list_dir"](path) or [])
         except Exception:  # noqa: BLE001
-            entries = []
+            return
+        names = {
+            str(ent.get("name"))
+            for ent in entries
+            if isinstance(ent, dict) and ent.get("name") not in {"", ".", "..", None}
+        }
+        # An unexpected child has no acquisition record.  Preserve the whole
+        # tree so verification fails rather than recursively deleting it.
+        if names - set(allowed):
+            return
         for ent in entries:
             name = ent.get("name") if isinstance(ent, dict) else None
             if not name or name in {".", ".."}:
                 continue
             child = path.rstrip("/") + "/" + name
-            kind = str(ent.get("type") or "").upper()
-            if "DIR" in kind or "DRAWER" in kind:
-                # Children under an owned root are session residue, not separately
-                # registered ownership records.
-                self._delete_tree_child(helpers, child)
-            else:
+            if allowed[name] == "empty_dir":
                 try:
-                    helpers["delete"](child)
+                    nested = list(helpers["list_dir"](child) or [])
                 except Exception:  # noqa: BLE001
-                    pass
+                    return
+                if any(
+                    isinstance(item, dict)
+                    and item.get("name") not in {"", ".", "..", None}
+                    for item in nested
+                ):
+                    return
+            try:
+                helpers["delete"](child)
+            except Exception:  # noqa: BLE001
+                return
         try:
-            helpers["delete"](path)
+            helpers["delete"](path.rstrip("/"))
         except Exception:  # noqa: BLE001
-            pass
-
-    def _delete_tree_child(self, helpers: dict[str, Any], path: str) -> None:
-        state, _ = self._probe_path(helpers, path)
-        if state == "absent":
             return
-        try:
-            entries = helpers["list_dir"](path) or []
-        except Exception:  # noqa: BLE001
-            entries = []
-        for ent in entries:
-            name = ent.get("name") if isinstance(ent, dict) else None
-            if not name or name in {".", ".."}:
-                continue
-            child = path.rstrip("/") + "/" + name
-            kind = str(ent.get("type") or "").upper()
-            if "DIR" in kind or "DRAWER" in kind:
-                self._delete_tree_child(helpers, child)
-            else:
-                try:
-                    helpers["delete"](child)
-                except Exception:  # noqa: BLE001
-                    pass
-        try:
-            helpers["delete"](path)
-        except Exception:  # noqa: BLE001
-            pass
 
     # ------------------------------------------------------------------
     # Protocol-adjacent helpers

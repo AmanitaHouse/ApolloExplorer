@@ -28,7 +28,9 @@ python -m pip install "git+https://github.com/AmanitaHouse/ATestFramework.git@<P
 
 For the current qualified objective, `<PINNED_FRAMEWORK_COMMIT>` is
 `42fdcdf52993885b1658d06f528a4951c5e5b0c7`, also enforced by
-`tools/run_ae_qualified_lifecycle.py`.
+`tools/run_ae_qualified_lifecycle.py`. Historical live run `235c6bf4` used
+framework revision `e05575f25bdce78c28340e94e3c2e1079c0192de`; that execution
+identity remains preserved in its evidence package.
 
 ## Qualified lifecycle objective
 
@@ -43,7 +45,7 @@ Host-only preflight (no emulator launch):
 ```powershell
 python tools/run_ae_qualified_lifecycle.py preflight `
   --amigent D:\Development\per\amigent\src `
-  --server artifacts\ApolloExplorerSrv `
+  --server artifacts\builds\d6b8583-a0a164b7571c\ApolloExplorerSrv `
   --launcher artifacts\ae_lifecycle_launcher `
   --expected-server-sha256 <64-hex> `
   --expected-launcher-sha256 <64-hex> `

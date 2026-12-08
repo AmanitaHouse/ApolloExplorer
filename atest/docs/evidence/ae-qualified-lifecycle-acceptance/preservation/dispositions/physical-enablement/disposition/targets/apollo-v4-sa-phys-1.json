@@ -1,0 +1,12 @@
+{
+  "target_id": "apollo-v4-sa-phys-1",
+  "disposition": "CLEAN",
+  "reason": "host-processing reconciliation of run 44d9f78a-9d54-4207-80fe-9aabf564eee6: sole cause was baseline_map Observed-provenance restriction (correction host-mapping-fix-1); historical SETUP_FAILED result retained; not verified operational baseline; prior incomplete runs: ['44d9f78a-9d54-4207-80fe-9aabf564eee6']",
+  "recovery_verified": false,
+  "operator_confirmed": true,
+  "recovery_evidence_path": "/mnt/d/Development/per/ATestFramework/.atestframework/host-state/physical-enablement/bootstrap-contract/corrections/host-mapping-fix-1/reconciliation/host_processing_reconciliation.json",
+  "incomplete_run_ids": [
+    "44d9f78a-9d54-4207-80fe-9aabf564eee6"
+  ],
+  "updated_at": "2026-12-04T05:38:09.093883+00:00"
+}

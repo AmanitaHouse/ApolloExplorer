@@ -1,13 +1,25 @@
 {
-  "source_summary": "evidence\\adoption\\runs\\ae-qualified-lifecycle-ae-1-summary.json",
-  "application_evidence_problems": [],
+  "source_summary": "evidence/adoption/runs/ae-qualified-lifecycle-ae-1-summary.json",
+  "source_disposition": "D:\\Development\\per\\ATestFramework\\.atestframework\\host-state\\independent-disposable\\amigaos31-a4000-ae-1\\disposition",
+  "evaluator": "qualified_acceptance.inspect_application_evidence + assess (stricter contract)",
+  "live_write_once_preserved": true,
+  "live_write_once_verdict_unchanged": true,
+  "application_evidence_problems": [
+    "art-filesystem-b5685959d18838db ambiguous or inconsistent acquisition refused",
+    "art-filesystem-cb5ed829fc4803f1 ambiguous or inconsistent acquisition refused"
+  ],
   "acceptance": {
     "schema": "apolloexplorer.qualified_lifecycle_acceptance.v1",
     "scope": "qualified_environment",
-    "verdict": "DEFECT_DETECTION_DEMONSTRATED",
-    "exit_code": 2,
+    "verdict": "REJECTED",
+    "exit_code": 1,
     "teardown_verified": true,
-    "evidence_problems": []
+    "reclaim_within_tolerance": false,
+    "reclaim_delta_bytes": 176,
+    "evidence_problems": [
+      "art-filesystem-b5685959d18838db ambiguous or inconsistent acquisition refused",
+      "art-filesystem-cb5ed829fc4803f1 ambiguous or inconsistent acquisition refused"
+    ]
   },
   "reclaim_delta_bytes": 176,
   "domain_counts": {
@@ -24,5 +36,5 @@
   "teardown_verified": true,
   "protected_records_unchanged": true,
   "historical_289d6efd_delta": 209728,
-  "notes": "Reassessment of write-once live summary after fixing consumer evidence binding/domain minima; live run was not repeated."
+  "notes": "Offline reassessment under the stricter evidence contract against the original retained host artefacts. Ambiguous acquisition records prevent DEFECT_DETECTION_DEMONSTRATED because reclamation is not the only failed requirement. The original live summary remains write-once; measured reclaim \u0394176 and TAINTED disposition remain valid regardless of this subsequent acceptance classification."
 }

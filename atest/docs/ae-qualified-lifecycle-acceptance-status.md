@@ -2,8 +2,8 @@
 
 Objective: `APOLLOEXPLORER_QUALIFIED_LIFECYCLE_ACCEPTANCE`
 
-Status: **offline corrections in progress for merge review** — live budget
-exhausted; PR #3 merge held pending independent re-review.
+Status: **offline corrections complete for merge review** — live budget
+exhausted; PR #3 merge held pending explicit operator authorisation.
 
 ## Executed live result (unchanged)
 
@@ -15,16 +15,33 @@ exhausted; PR #3 merge held pending independent re-review.
 - Target: `amigaos31-a4000-ae-1` :16815 — **TAINTED** (preserved)
 - Session: `disposable-amigaos31-a4000-ae-1-58d2e14aa478` teardown verified
 - Qual run `053ba244` ACCEPT; app run `235c6bf4` assertions OK; Stage 8 reclaim **FAIL Δ176**
-- Verdict: **DEFECT_DETECTION_DEMONSTRATED** (not FUNCTIONAL_PASS)
+- Original live verdict: **DEFECT_DETECTION_DEMONSTRATED** (write-once; preserved)
+- Stricter offline reassessment against retained artefacts: **REJECTED**
+  (two ambiguous acquisitions; reclamation is not the sole failed requirement)
+- Measured Δ176 and TAINTED disposition remain valid regardless of the
+  subsequent acceptance classification
 - Historical `289d6efd` Δ 209728 unreclassified; `qualified-3` preserved
 
-## Subsequent offline corrections (this update)
+## Final offline corrections (review follow-up)
 
-- Strengthened `qualified_acceptance.py` (measured reclaim required for FUNCTIONAL_PASS; DEFECT_DETECTION requires non-reclaim requirements passed; foreign artefacts refused; trusted machine vs workload binding).
-- Consumer workspace ownership/cleanup aligned with framework fail-closed parent ownership; investigation note recorded — parent contribution to 176 bytes **not** quantified.
-- Historical binary restored; new build relocated.
-- Review evidence package under `docs/evidence/ae-qualified-lifecycle-acceptance/`.
-- Product-correction proposal (+ upstream PR gate after validation) under `docs/proposals/`.
+- Preservation comparison follows ATestFramework PR #49 approach:
+  authority at `%LOCALAPPDATA%\ATestFramework\host-admission-authority.json`
+  (SHA-256 `d4fa3f88…3577` verified; not recreated), dispositions identified by
+  authoritative path including original `disposable-amigaos-a4000`, its
+  preserved copy, and `apollo-v4-sa-phys-1`, retrospective comparison to PR #49
+  digests (no contemporaneous AE pre-objective snapshot), local/remote release
+  tag object identities unchanged.
+- Offline pytest: **32 passed** against checkout with installed framework pin
+  `42fdcdf` (see `docs/evidence/ae-offline-verification-final.json`).
+- Durable evidence contract exercises consumer retain, framework lifecycle
+  validation and the acceptance evaluator; ownership regressions cover
+  parent-only cleanup, durable retention failure, partial marker creation,
+  refused unowned deletion and unexpected-child preservation.
+- Evidence package includes application and qualification `.bin` observation
+  payloads; network isolation limitation recorded (TCP 30302 only; discovery
+  traffic isolation not independently evidenced).
+- Product proposal revised for a two-target control/correction comparison;
+  live execution of that comparison is **not** authorised.
 
 ## CI availability
 
@@ -34,5 +51,6 @@ configured.
 
 ## Safety
 
-No new emulator launch, provisioning, recovery or hold clearance under the
-current instruction. Confirm WinUAE not left running after local work.
+No new emulator launch, provisioning, recovery, hold clearance, product
+`Amiga/` edits or upstream submission under the current instruction. Confirm
+WinUAE not left running after local work.

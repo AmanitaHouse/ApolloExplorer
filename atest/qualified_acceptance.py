@@ -244,6 +244,7 @@ def inspect_application_evidence(
     matched_run_artefacts = 0
     acquisition_paths: list[str] = []
     role_keys: list[tuple[str, str, str]] = []
+    decoded_by_id: dict[str, tuple[Any, dict[str, Any]]] = {}
 
     for record in store._records.values():
         issues = store.verify(
@@ -260,6 +261,7 @@ def inspect_application_evidence(
             problems.append(f"{record.artefact_id} undecodable: {exc}")
             continue
         binding = payload.get("binding") or {}
+        decoded_by_id[record.artefact_id] = (record, payload)
         bound_run = binding.get("run_id")
         if bound_run != run_id:
             problems.append(
@@ -373,11 +375,57 @@ def inspect_application_evidence(
             f"durable artefact role counts differ: got {counts!r}; "
             f"expected {expected_counts!r}"
         )
-    if len(role_keys) != len(set(role_keys)):
-        problems.append("duplicated durable artefact role refused")
+    stage_counts: dict[tuple[str, str], int] = {}
+    for domain, stage, _artefact_id in role_keys:
+        stage_counts[(domain, stage)] = stage_counts.get((domain, stage), 0) + 1
+    expected_stage_counts = {
+        ("baseline_observation", "baseline"): 1,
+        ("application_ready_baseline", "baseline"): 1,
+        ("filesystem", "execute"): 4,
+        ("filesystem", "post_cleanup"): 1,
+        ("target_health", "execute"): 1,
+        ("target_health", "post_cleanup"): 1,
+        ("process_termination", "execute"): 1,
+        ("process_termination", "post_cleanup"): 1,
+        ("resources", "execute"): 1,
+        ("resources", "post_cleanup"): 1,
+    }
+    if stage_counts != expected_stage_counts:
+        problems.append(
+            f"durable artefact stage roles differ: got {stage_counts!r}; "
+            f"expected {expected_stage_counts!r}"
+        )
     if set(acquisition_paths) != EXPECTED_OWNED_PATHS or len(acquisition_paths) != 3:
         problems.append(
             "acquisition evidence must uniquely cover the three required owned paths"
+        )
+
+    ready_ref = (ready or {}).get("artefact") or {}
+    ready_pair = decoded_by_id.get(str(ready_ref.get("artefact_id") or ""))
+    if (
+        ready_pair is None
+        or ready_pair[0].domain != "application_ready_baseline"
+        or ready_pair[0].content_digest != ready_ref.get("content_digest")
+        or (ready_pair[1].get("raw") or {}).get("record") != ready_record
+        or (ready_pair[1].get("raw") or {}).get(
+            "qualified_environment_admission_digest"
+        )
+        != (qualified_admission or {}).get("content_digest")
+    ):
+        problems.append(
+            "application-ready admission is not connected to its retained baseline artefact"
+        )
+    live_ref = str(live_markers.get("live_baseline_artefact_id") or "")
+    live_pair = decoded_by_id.get(live_ref)
+    if (
+        live_pair is None
+        or live_pair[0].domain != "baseline_observation"
+        or live_pair[0].content_digest
+        != live_markers.get("live_baseline_content_digest")
+        or (live_pair[1].get("raw") or {}).get("free_bytes") != ready_free
+    ):
+        problems.append(
+            "live baseline admission is not connected to its retained observation"
         )
 
     resources = (post_cleanup.get("resources") or {}).get("raw") or {}
@@ -499,6 +547,23 @@ def _stage_status(result: MappingLike, stage: int) -> str | None:
     return None
 
 
+def _teardown_complete(managed: MappingLike) -> bool:
+    teardown = (managed or {}).get("teardown") or {}
+    return all(
+        (
+            (managed or {}).get("teardown_verified") is True,
+            (managed or {}).get("endpoint_free") is True,
+            teardown.get("verified") is True,
+            teardown.get("process_gone") is True,
+            teardown.get("descendants_gone") is True,
+            teardown.get("endpoint_released") is True,
+            teardown.get("endpoint_listeners_after") == [],
+            teardown.get("errors") == [],
+            teardown.get("record_errors") == [],
+        )
+    )
+
+
 def assess(summary: dict[str, Any]) -> dict[str, Any]:
     """Derive the acceptance verdict; teardown alone can never pass."""
     qualification = summary.get("qualification") or {}
@@ -508,7 +573,7 @@ def assess(summary: dict[str, Any]) -> dict[str, Any]:
     problems = list(qualification.get("evidence_problems") or ())
     problems.extend(application.get("evidence_problems") or ())
 
-    teardown = (summary.get("managed_session") or {}).get("teardown_verified") is True
+    teardown = _teardown_complete(summary.get("managed_session"))
     qualified = qualification.get("accepted") is True and not qualification.get(
         "application_contacted_when_blocked", False
     )
@@ -519,11 +584,26 @@ def assess(summary: dict[str, Any]) -> dict[str, Any]:
         delta = None
     reclaim_ok = isinstance(delta, int) and delta <= RECLAIM_TOLERANCE_BYTES
 
-    stages_functional = all(
-        _stage_status(result, n) == "completed" for n in (5, 6)
+    stages_functional = all(_stage_status(result, n) == "completed" for n in (5, 6))
+    all_stages_completed = all(
+        _stage_status(result, n) == "completed" for n in range(1, 10)
+    )
+    defect_stages = all(
+        _stage_status(result, n) == ("failed" if n == 8 else "completed")
+        for n in range(1, 10)
     )
     stage8 = _stage_status(result, 8)
     infrastructure_ok = result.get("infrastructure") == "COMPLETED"
+    result_messages = [str(value) for value in (result.get("messages") or ())]
+    reclaim_terms = ("reclaim", "free memory", "free_bytes", "baseline")
+    only_reclaim_result_failures = all(
+        any(term in value.lower() for term in reclaim_terms)
+        for value in (
+            *result_messages,
+            str(result.get("taint_reason") or ""),
+        )
+        if value
+    )
     non_reclaim_problems = list(evidence.get("non_reclaim_evidence_problems") or ())
     # If inspect didn't populate the split, treat all evidence problems as blocking
     # except pure reclaim delta complaints already encoded in result cleanup.
@@ -541,8 +621,11 @@ def assess(summary: dict[str, Any]) -> dict[str, Any]:
         and not non_reclaim_problems
         and infrastructure_ok
         and stages_functional
+        and all_stages_completed
         and result.get("functional") == "PASS"
         and result.get("cleanup") == "CLEAN"
+        and result.get("evidence_completeness") == "COMPLETE"
+        and not result_messages
         and result.get("tainted") is False
         and application.get("disposition_after") == "CLEAN"
         and reclaim_ok
@@ -555,9 +638,11 @@ def assess(summary: dict[str, Any]) -> dict[str, Any]:
         and not non_reclaim_problems
         and infrastructure_ok
         and stages_functional
-        and _stage_status(result, 6) == "completed"
+        and defect_stages
         and result.get("functional") == "FAIL"
         and result.get("cleanup") == "CLEANUP_FAILED"
+        and result.get("evidence_completeness") == "COMPLETE"
+        and only_reclaim_result_failures
         and result.get("tainted") is True
         and application.get("disposition_after") == "TAINTED"
         and stage8 == "failed"

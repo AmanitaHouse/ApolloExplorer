@@ -1,0 +1,368 @@
+{
+  "schema": "apolloexplorer.ae_qualified_lifecycle_preservation.v1",
+  "verification_kind": "offline_read_only",
+  "comparison_kind": "retrospective_against_pr49_protected_digests",
+  "before_baseline": {
+    "kind": "previously_established_protected_digests",
+    "source": "docs\\discovery\\fixtures\\qualified-application-lifecycle-validation\\preservation\\protected-state-comparison.json",
+    "contemporaneous_ae_pre_objective_snapshot_present": false,
+    "note": "No AE-local contemporaneous pre-objective snapshot was retained. Historical digests are compared to the PR #49 protected-state comparison. Additive AE records are expected and identified by path."
+  },
+  "authority_anchor": {
+    "before": {
+      "path": "%LOCALAPPDATA%\\ATestFramework\\host-admission-authority.json",
+      "present": true,
+      "sha256": "d4fa3f88a2c62d2eff4c67940595014360d172f228aea225e36c4df782373577",
+      "source": "PR #49 established digest"
+    },
+    "after": {
+      "path": "C:\\Users\\drobo\\AppData\\Local\\ATestFramework\\host-admission-authority.json",
+      "path_template": "%LOCALAPPDATA%\\ATestFramework\\host-admission-authority.json",
+      "present": true,
+      "sha256": "d4fa3f88a2c62d2eff4c67940595014360d172f228aea225e36c4df782373577",
+      "expected_sha256": "d4fa3f88a2c62d2eff4c67940595014360d172f228aea225e36c4df782373577",
+      "matches_expected": true,
+      "recreated_or_relocated": false
+    },
+    "present_and_unchanged": true
+  },
+  "registry": {
+    "entries": [
+      {
+        "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-ae-1.json",
+        "present": true,
+        "before_sha256": null,
+        "after_sha256": "d741e0d98924394e3d160d051931fd76e55c79048dc6c0be3cd412693b9e520e",
+        "unchanged": null,
+        "additive_expected": true,
+        "comparison": "additive_ae_objective"
+      },
+      {
+        "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-indep-1.json",
+        "present": true,
+        "before_sha256": "e1d5567983556c947d64591d6b871f96e1be4db4befdeea78a9b28645236741f",
+        "after_sha256": "e1d5567983556c947d64591d6b871f96e1be4db4befdeea78a9b28645236741f",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-indep-10.json",
+        "present": true,
+        "before_sha256": "b79751a958e9fd3a97b4b2feeb17e00ada06652b6f08d98bcab73f9e684f105d",
+        "after_sha256": "b79751a958e9fd3a97b4b2feeb17e00ada06652b6f08d98bcab73f9e684f105d",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-indep-2.json",
+        "present": true,
+        "before_sha256": "e6d3eb94780263c6989daeefc65bcb94c5c29815fb57affa5d9e117b5a79bd3f",
+        "after_sha256": "e6d3eb94780263c6989daeefc65bcb94c5c29815fb57affa5d9e117b5a79bd3f",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-indep-3.json",
+        "present": true,
+        "before_sha256": "4679cb0d7568468e87bede986a7a51e12520a639f8cc095f9d3423539dec9a3c",
+        "after_sha256": "4679cb0d7568468e87bede986a7a51e12520a639f8cc095f9d3423539dec9a3c",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-indep-4.json",
+        "present": true,
+        "before_sha256": "2f246de4a640ae9193ba3b102a2018cfe0eb53938bf9be4262340b4d19506596",
+        "after_sha256": "2f246de4a640ae9193ba3b102a2018cfe0eb53938bf9be4262340b4d19506596",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-indep-5.json",
+        "present": true,
+        "before_sha256": "5c33ae1c71324700a134a9720ea555537eefd4178bab1e8d0b7bb97282d27789",
+        "after_sha256": "5c33ae1c71324700a134a9720ea555537eefd4178bab1e8d0b7bb97282d27789",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-indep-6.json",
+        "present": true,
+        "before_sha256": "d268a2fcf1e234218af0f64da280513bab98f711e2fd85c0f3d10ff6fc3cd0b9",
+        "after_sha256": "d268a2fcf1e234218af0f64da280513bab98f711e2fd85c0f3d10ff6fc3cd0b9",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-indep-7.json",
+        "present": true,
+        "before_sha256": "f6faa344f8e8d654277af662a9de39133814b0ef4ca6a0d068d3c15d96e8a92d",
+        "after_sha256": "f6faa344f8e8d654277af662a9de39133814b0ef4ca6a0d068d3c15d96e8a92d",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-indep-8.json",
+        "present": true,
+        "before_sha256": "c388a28d205bcca10865e69d58bc1605381a73b1bcd763df870c24736dc77802",
+        "after_sha256": "c388a28d205bcca10865e69d58bc1605381a73b1bcd763df870c24736dc77802",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-indep-9.json",
+        "present": true,
+        "before_sha256": "176b547d67f54c1476b6d2629706c78f96a5bad28709330dd341f3722e4150a0",
+        "after_sha256": "176b547d67f54c1476b6d2629706c78f96a5bad28709330dd341f3722e4150a0",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-qualified-1.json",
+        "present": true,
+        "before_sha256": "0d46d5268e8f19c5b87407cca66e349fa0aea9a10654d2ac4d28fdce3ed15eb2",
+        "after_sha256": "0d46d5268e8f19c5b87407cca66e349fa0aea9a10654d2ac4d28fdce3ed15eb2",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-qualified-2.json",
+        "present": true,
+        "before_sha256": "3493590cb3810af6c3f5060bbb9ecde316c613bd6204966e024317fddb038835",
+        "after_sha256": "3493590cb3810af6c3f5060bbb9ecde316c613bd6204966e024317fddb038835",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/target-registry/targets/amigaos31-a4000-qualified-3.json",
+        "present": true,
+        "before_sha256": "a6cbac35099a25e839624672a2f2200b6f0150eeaaaf9a9434960f4f67634901",
+        "after_sha256": "a6cbac35099a25e839624672a2f2200b6f0150eeaaaf9a9434960f4f67634901",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      }
+    ],
+    "missing_sources": [],
+    "historical_digests_unchanged": true,
+    "comparison_kind": "retrospective_against_pr49_protected_digests",
+    "note": "No contemporaneous AE pre-objective preservation snapshot was found under .atestframework/. Digests are compared retrospectively to the protected-state comparison published with ATestFramework PR #49."
+  },
+  "dispositions": {
+    "entries": [
+      {
+        "path": ".atestframework/host-state/disposable-lifecycle-acceptance/disposition/targets/disposable-amigaos-a4000.json",
+        "present": true,
+        "before_sha256": "6d56a4fd9cc734c021981e0c61e6873a97a7711481a4554705558dc956f7928b",
+        "after_sha256": "6d56a4fd9cc734c021981e0c61e6873a97a7711481a4554705558dc956f7928b",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/disposable-lifecycle-acceptance/preserved/20261206T041750Z/disposition/targets/disposable-amigaos-a4000.json",
+        "present": true,
+        "before_sha256": "b82f3f6359af63f8cd267ef84f11a92de63057ad66ba8a9a6803a2c9e7686f0f",
+        "after_sha256": "b82f3f6359af63f8cd267ef84f11a92de63057ad66ba8a9a6803a2c9e7686f0f",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/physical-enablement/disposition/targets/apollo-v4-sa-phys-1.json",
+        "present": true,
+        "before_sha256": "cad0659dd533f41703851839a1f45b9975ebc63172b31ceb054818af476d833d",
+        "after_sha256": "cad0659dd533f41703851839a1f45b9975ebc63172b31ceb054818af476d833d",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-indep-2/disposition/targets/amigaos31-a4000-indep-2.json",
+        "present": true,
+        "before_sha256": "14f717e69f8c81d922c4bb7f206ea653136dfd7529e6bea758b4c73e6a74a864",
+        "after_sha256": "14f717e69f8c81d922c4bb7f206ea653136dfd7529e6bea758b4c73e6a74a864",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-indep-3/disposition/targets/amigaos31-a4000-indep-3.json",
+        "present": true,
+        "before_sha256": "8a90cb0581dbb44119f42f55d1a9ad16515df18f58aeb47884f888b038765776",
+        "after_sha256": "8a90cb0581dbb44119f42f55d1a9ad16515df18f58aeb47884f888b038765776",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-indep-4/disposition/targets/amigaos31-a4000-indep-4.json",
+        "present": true,
+        "before_sha256": "ea93bda9c0b5be28415b091fd7954bac7f250ed895bd8961d38df00b564fe723",
+        "after_sha256": "ea93bda9c0b5be28415b091fd7954bac7f250ed895bd8961d38df00b564fe723",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-indep-5/disposition/targets/amigaos31-a4000-indep-5.json",
+        "present": true,
+        "before_sha256": "29f189308b053723ec5a92b7125da1b99091b96f4ad7f5bbb1fde7607f4c6cc9",
+        "after_sha256": "29f189308b053723ec5a92b7125da1b99091b96f4ad7f5bbb1fde7607f4c6cc9",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-indep-6/disposition/targets/amigaos31-a4000-indep-6.json",
+        "present": true,
+        "before_sha256": "3bbab63c25090b1543250f8e03b70964fb1b3563f9a34f873db221c441565e58",
+        "after_sha256": "3bbab63c25090b1543250f8e03b70964fb1b3563f9a34f873db221c441565e58",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-indep-7/disposition/targets/amigaos31-a4000-indep-7.json",
+        "present": true,
+        "before_sha256": "2cd1d99aa8d6d5e02d7eb61362f8b12c0ffdfaf3d64963e801582d675cf7e6cb",
+        "after_sha256": "2cd1d99aa8d6d5e02d7eb61362f8b12c0ffdfaf3d64963e801582d675cf7e6cb",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-indep-8/disposition/targets/amigaos31-a4000-indep-8.json",
+        "present": true,
+        "before_sha256": "505611b38bd59b2967d9ec7458f42fbef391afda113a0991bb76ff3bab130a19",
+        "after_sha256": "505611b38bd59b2967d9ec7458f42fbef391afda113a0991bb76ff3bab130a19",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-indep-9/disposition/targets/amigaos31-a4000-indep-9.json",
+        "present": true,
+        "before_sha256": "d6567df3876530fa78cd24f4b90d8b4fbbbd41af5b521212201279a6e97465a6",
+        "after_sha256": "d6567df3876530fa78cd24f4b90d8b4fbbbd41af5b521212201279a6e97465a6",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-indep-10/disposition/targets/amigaos31-a4000-indep-10.json",
+        "present": true,
+        "before_sha256": "5f45543fa8ae083bf1990f6d29af48ec263b47814f4c3fa06f134c1b13d6e08f",
+        "after_sha256": "5f45543fa8ae083bf1990f6d29af48ec263b47814f4c3fa06f134c1b13d6e08f",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-qualified-1/disposition/targets/amigaos31-a4000-qualified-1.json",
+        "present": true,
+        "before_sha256": "48b1939d568173bc3d00b3feac3f5ed23a4e86da1876c00642b835b646fcd54e",
+        "after_sha256": "48b1939d568173bc3d00b3feac3f5ed23a4e86da1876c00642b835b646fcd54e",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-qualified-2/disposition/targets/amigaos31-a4000-qualified-2.json",
+        "present": true,
+        "before_sha256": "c68979390b24b1a24e5e438fc9dd9dcb25286d3bcbe07250c3719462e16495b1",
+        "after_sha256": "c68979390b24b1a24e5e438fc9dd9dcb25286d3bcbe07250c3719462e16495b1",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-qualified-3/disposition/targets/amigaos31-a4000-qualified-3.json",
+        "present": true,
+        "before_sha256": "dfd4d84b7af54c87acc84c0268bcf4f7313ed1628e9e266edd0479edb7934329",
+        "after_sha256": "dfd4d84b7af54c87acc84c0268bcf4f7313ed1628e9e266edd0479edb7934329",
+        "unchanged": true,
+        "additive_expected": false,
+        "comparison": "retrospective_against_pr49_protected_digests"
+      },
+      {
+        "path": ".atestframework/host-state/independent-disposable/amigaos31-a4000-ae-1/disposition/targets/amigaos31-a4000-ae-1.json",
+        "present": true,
+        "before_sha256": null,
+        "after_sha256": "18cfffcade815bb14563f52a14925c623ec986786408a06edb94ba3d4b47bbe0",
+        "unchanged": null,
+        "additive_expected": true,
+        "comparison": "additive_ae_objective"
+      }
+    ],
+    "missing_sources": [],
+    "historical_digests_unchanged": true,
+    "comparison_kind": "retrospective_against_pr49_protected_digests",
+    "note": "No contemporaneous AE pre-objective preservation snapshot was found under .atestframework/. Digests are compared retrospectively to the protected-state comparison published with ATestFramework PR #49."
+  },
+  "release_tags": {
+    "after": {
+      "local": {
+        "v0.1.0rc1": {
+          "tag_object": "a2c483e91179c1c5607aca70dd207100da0602d1",
+          "peeled_commit": "43efdd771319486e8be4b70942690a7b6ae0a4ec"
+        },
+        "v0.1.0rc2": {
+          "tag_object": "6c5259a9dea78f79c8f8662897d945ea7f602ea8",
+          "peeled_commit": "468cf49deda5b11bc592c0d3a2207b1332f1b11c"
+        }
+      },
+      "remote": {
+        "refs/tags/v0.1.0rc1": "a2c483e91179c1c5607aca70dd207100da0602d1",
+        "refs/tags/v0.1.0rc1^{}": "43efdd771319486e8be4b70942690a7b6ae0a4ec",
+        "refs/tags/v0.1.0rc2": "6c5259a9dea78f79c8f8662897d945ea7f602ea8",
+        "refs/tags/v0.1.0rc2^{}": "468cf49deda5b11bc592c0d3a2207b1332f1b11c"
+      }
+    },
+    "before": {
+      "local": {
+        "v0.1.0rc1": {
+          "peeled_commit": "43efdd771319486e8be4b70942690a7b6ae0a4ec",
+          "tag_object": "a2c483e91179c1c5607aca70dd207100da0602d1"
+        },
+        "v0.1.0rc2": {
+          "peeled_commit": "468cf49deda5b11bc592c0d3a2207b1332f1b11c",
+          "tag_object": "6c5259a9dea78f79c8f8662897d945ea7f602ea8"
+        }
+      },
+      "remote": {
+        "refs/tags/v0.1.0rc1": "a2c483e91179c1c5607aca70dd207100da0602d1",
+        "refs/tags/v0.1.0rc1^{}": "43efdd771319486e8be4b70942690a7b6ae0a4ec",
+        "refs/tags/v0.1.0rc2": "6c5259a9dea78f79c8f8662897d945ea7f602ea8",
+        "refs/tags/v0.1.0rc2^{}": "468cf49deda5b11bc592c0d3a2207b1332f1b11c"
+      }
+    },
+    "unchanged": true
+  },
+  "reclaim_tolerance": {
+    "bytes": 64,
+    "source": "src/atestframework/lifecycle/application_lifecycle.py",
+    "source_sha256": "113df929f9172663975fbfb4912231cd9af52c0db076e58c00ae6c465fed0078",
+    "matches_expected": true,
+    "unchanged_at_64_bytes": true
+  },
+  "historical_289d6efd_reclassified": false,
+  "ae_1_remains_tainted": true,
+  "qualified_3_preserved_as_control": true,
+  "winuae": {
+    "process_ids": [],
+    "note": "confirmed separately at packaging time"
+  }
+}

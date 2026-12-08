@@ -1,0 +1,12 @@
+{
+  "target_id": "amigaos31-a4000-indep-4",
+  "disposition": "TAINTED",
+  "reason": "application lifecycle evidence failed: post-cleanup lifecycle verification failed: target 'amigaos31-a4000-indep-4' blocked before contact: target amigaos31-a4000-indep-4 already has an active execution in progress (pid=13048)",
+  "recovery_verified": false,
+  "operator_confirmed": false,
+  "recovery_evidence_path": "",
+  "incomplete_run_ids": [],
+  "recovery_requirements": [],
+  "taint_run_id": "bae2f9cd-aaf9-4878-9a3c-78285d0bf310",
+  "updated_at": "2026-12-06T12:27:09.950091+00:00"
+}
