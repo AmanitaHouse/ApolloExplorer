@@ -44,6 +44,11 @@ ${ApolloExplorerTool}:
 	
 all: clean ${ApolloExplorerServer} ${ApolloExplorerTool}
 	
+# Host-side FreeArgs regression (stubs; does not contact an Amiga target).
+host-test-read-arguments:
+	gcc -O2 -Wall -Wextra -o tests/test_read_arguments_host tests/test_read_arguments_host.c
+	./tests/test_read_arguments_host
+
 clean:
-	rm -f ${ApolloExplorerServer} ${ApolloExplorerTool}
+	rm -f ${ApolloExplorerServer} ${ApolloExplorerTool} tests/test_read_arguments_host
 
