@@ -1,5 +1,0 @@
-Reject b70adab4 disposable lifecycle PASS after Software Failure.
-
-Withdraw genuine adoption claim: operator #80000008, acceptance-contract
-defects, launcher SystemTags async handle hypothesis, and framework stop at
-DAEMON_LIFECYCLE_ACCEPTANCE_CONTRACT. Preserve failure analysis for review.
