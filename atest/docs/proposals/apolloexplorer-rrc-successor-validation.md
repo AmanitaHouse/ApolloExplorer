@@ -1,6 +1,10 @@
-# Successor proposal after RRC Target A stop / offline reassessment
+# Successor validation after RRC Target A stop / offline reassessment
 
-Status: **proposal only** — not authorised for live execution.
+Status: **authorised new bounded execution attempt** under ADR-0012
+(2026-12-08), governed by the
+[contained comparison plan](../ae-resource-reclamation-correction-contained-comparison-plan.md).
+This document is no longer proposal-only. No live execution is recorded by
+this status change, and upstream submission remains separately gated.
 
 ## Retained Target A facts (unchanged)
 
@@ -15,35 +19,44 @@ Status: **proposal only** — not authorised for live execution.
 | Ownership path mismatch | confirmed; reassessment clears it without rewriting evidence |
 
 FreeArgs runtime effect remains **unmeasured**. Target B was not provisioned.
+The prior comparison is closed incomplete; the authorised successor is a new
+attempt with new identities, not a continuation or reopening of Target A.
 
 ## Network containment limitation
 
 Target A did **not** retain positively enforced host containment. WinUAE
 `bsdsocket_emu` shares the host Winsock stack; guest `INADDR_ANY` binds are
 host-visible unless a process-scoped boundary is enforced. Firewall rule
-installation on this host requires elevation (Access denied without admin).
-Do not claim Target A was network-isolated.
+installation on this host requires elevation (access was denied without
+administrator rights). Do not claim Target A was network-isolated.
 
-## Smallest useful next live validation
+## Authorised bounded successor
 
-Because Target A is TAINTED and its network containment was not established,
-it cannot support a valid one-sided correction comparison under the revised
-contract.
+The contained comparison plan authorises at most two new, sequential, fresh
+AmigaOS 3.1 A4000 disposable targets under
+`APOLLOEXPLORER_RESOURCE_RECLAMATION_CORRECTION`, with:
 
-**Propose:** a new bounded two-target control-versus-correction comparison
-under:
+1. the corrected consumer evaluator and disposition-record verification;
+2. positively verified WinUAE process-scoped firewall containment
+   (`contained_ready`) before and throughout each managed session;
+3. framework pin
+   `8e54de252c8d9b790f66914f718671d52637111b`;
+4. control binary
+   `a0a164b7571c8f3c8c2c22e845d1674afe79b7e82c2f63f02131a1667412fb4f`
+   and FreeArgs-corrected binary
+   `9427c6663d494890530ace72c89bff039948064ef65d8eb6f87d0eeca0fecb3f`;
+5. one boot and one `ManagedSession` per target, unchanged ADR-0015
+   qualification, the same `NOICON` lifecycle and the unchanged 64-byte
+   tolerance; and
+6. the control-first stop/continue decision and preservation requirements in
+   the governing plan.
 
-1. Corrected consumer evaluator + disposition record verification.
-2. Positively verified WinUAE process-scoped firewall containment
-   (`contained_ready`) before any ManagedSession launch.
-3. Framework pin at merged `8e54de2` (or later authorised revision).
-4. Control binary `a0a164b7…`; FreeArgs-corrected binary `9427c666…`
-   (or a separately recorded rebuild if product include extraction changes
-   the image).
-5. At most two fresh disposable AmigaOS 3.1 A4000 targets; one session each;
-   decision branches unchanged; 64-byte tolerance unchanged.
+The correction target is not a retry. It is not provisioned or consumed
+unless the control outcome satisfies the plan's explicit evidence and
+disposition gate.
 
-Upstream FreeArgs contribution remains required if the correction resolves
-reclaim relative to control; do not submit upstream before authorisation.
+## Upstream boundary
 
-Neither this proposal nor Target B is authorised for live execution yet.
+Upstream FreeArgs contribution preparation is permitted only if the
+correction recovers relative to the control under the unchanged contract. Do
+not submit upstream yet; submission requires separate operator authorisation.
