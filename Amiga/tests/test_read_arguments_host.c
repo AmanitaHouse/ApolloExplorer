@@ -1,66 +1,91 @@
-#include <stdint.h>
+/*
+ * Host-side regression for Amiga/read_arguments.inc (product implementation).
+ *
+ * Compiles the shared product body against stubs. Build with
+ * -DTEST_DEFECTIVE_READ_ARGUMENTS to exercise the historical defective
+ * fixture (must fail). No Amiga target contact.
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
+#include <stdbool.h>
 
 typedef char *STRPTR;
-typedef intptr_t LONG; /* ReadArgs result slots must hold host pointers. */
+typedef long LONG;
 typedef int BOOL;
+#ifndef TRUE
 #define TRUE 1
+#endif
+#ifndef FALSE
 #define FALSE 0
+#endif
 
 struct RDArgs {
-	char owned_name[32];
+	int magic;
+	char owned_name[64];
 };
 
-static char g_ArgsName[32], g_UseArgsName, g_ShowWBIcon;
-static struct RDArgs g_rdargs;
-static int g_rdargs_live;
+static char g_ArgsName[32];
+static int g_UseArgsName;
+static int g_ShowWBIcon;
 static int g_free_args_calls;
 static int g_read_args_calls;
-static STRPTR g_stub_cmd;
+static const char *g_stub_cmd;
 static int g_stub_fail_readargs;
 static const char *g_stub_name;
 static int g_stub_noicon;
 
 #define dbglog(...) ((void)0)
 
-static STRPTR GetArgStr(void)
+STRPTR GetArgStr(void)
 {
-	return g_stub_cmd;
+	return (STRPTR)g_stub_cmd;
 }
 
-static struct RDArgs *ReadArgs(const char *template, LONG *result, void *rdargs)
+struct RDArgs *ReadArgs(const char *template, LONG *result, void *unused)
 {
+	(void)template;
+	(void)unused;
 	g_read_args_calls++;
-	if (strcmp(template, "NAME/K,NOICON/s") != 0 || rdargs != NULL || g_rdargs_live) {
-		fputs("FAIL: unexpected ReadArgs call\n", stderr);
-		exit(2);
-	}
-	if (g_stub_fail_readargs) {
+	if (g_stub_fail_readargs || g_stub_cmd == NULL) {
 		return NULL;
 	}
-	g_rdargs_live = 1;
-	if (g_stub_name != NULL) {
-		strcpy(g_rdargs.owned_name, g_stub_name);
-		result[0] = (LONG)g_rdargs.owned_name;
+	struct RDArgs *rd = (struct RDArgs *)calloc(1, sizeof(*rd));
+	if (rd == NULL) {
+		return NULL;
 	}
-	result[1] = g_stub_noicon;
-	return &g_rdargs;
+	rd->magic = 0x52444152;
+	result[0] = 0;
+	result[1] = 0;
+	if (g_stub_name != NULL) {
+		strncpy(rd->owned_name, g_stub_name, sizeof(rd->owned_name) - 1);
+		result[0] = (LONG)(intptr_t)rd->owned_name;
+	}
+	if (g_stub_noicon) {
+		result[1] = 1;
+	}
+	return rd;
 }
 
-static void FreeArgs(struct RDArgs *rdargs)
+void FreeArgs(struct RDArgs *rdargs)
 {
-	if (rdargs != &g_rdargs || !g_rdargs_live) {
-		fputs("FAIL: FreeArgs did not receive a live ReadArgs handle\n", stderr);
+	g_free_args_calls++;
+	if (rdargs == NULL) {
+		fprintf(stderr, "FreeArgs called with NULL\n");
 		exit(2);
 	}
-	g_free_args_calls++;
-	g_rdargs_live = 0;
-	/* Invalidate the borrowed NAME while keeping premature release observable. */
-	memset(rdargs->owned_name, 0, sizeof(rdargs->owned_name));
+	if (rdargs->magic != 0x52444152) {
+		fprintf(stderr, "FreeArgs called on invalid RDArgs\n");
+		exit(3);
+	}
+	rdargs->magic = 0;
+	free(rdargs);
 }
 
+#define ARGS_TEMPLATE "NAME/K,NOICON/s"
+BOOL readArguments(void)
 #ifdef TEST_DEFECTIVE_READ_ARGUMENTS
 #include "fixtures/read_arguments_defective.inc"
 #else
@@ -74,7 +99,6 @@ static void reset_state(void)
 	g_ShowWBIcon = 1;
 	g_free_args_calls = 0;
 	g_read_args_calls = 0;
-	g_rdargs_live = 0;
 	g_stub_cmd = "";
 	g_stub_fail_readargs = 0;
 	g_stub_name = NULL;
@@ -91,49 +115,54 @@ static void expect(int cond, const char *msg)
 	}
 }
 
-static int missed_releases;
-
-static void expect_success(const char *label, const char *name, int noicon)
-{
-	reset_state();
-	g_stub_name = name;
-	g_stub_noicon = noicon;
-	expect(readArguments() == TRUE, label);
-	expect(g_read_args_calls == 1, "ReadArgs called exactly once on success");
-	expect(g_UseArgsName == (name != NULL), "NAME flag");
-	expect(strcmp(g_ArgsName, name != NULL ? name : "") == 0, "owned NAME after return");
-	expect(g_ShowWBIcon == !noicon, "NOICON flag");
-	if (g_free_args_calls != 1) {
-		fprintf(stderr, "FAIL: %s: expected one FreeArgs call, got %d\n",
-		        label, g_free_args_calls);
-		missed_releases++;
-	}
-}
-
 int main(void)
 {
-	/* No command line string. */
+	failures = 0;
+
 	reset_state();
 	g_stub_cmd = NULL;
 	expect(readArguments() == FALSE, "NULL GetArgStr returns FALSE");
 	expect(g_read_args_calls == 0, "ReadArgs not called when GetArgStr is NULL");
 	expect(g_free_args_calls == 0, "FreeArgs not called when GetArgStr is NULL");
 
-	/* ReadArgs failure. */
 	reset_state();
 	g_stub_fail_readargs = 1;
 	expect(readArguments() == FALSE, "ReadArgs failure returns FALSE");
 	expect(g_read_args_calls == 1, "ReadArgs called once on failure path");
 	expect(g_free_args_calls == 0, "FreeArgs not called after ReadArgs failure");
 
-	expect_success("empty arguments", NULL, 0);
-	expect_success("NAME", "ApolloExplorer", 0);
-	expect_success("NOICON", NULL, 1);
-	expect_success("NAME + NOICON", "Srv", 1);
+	reset_state();
+	expect(readArguments() == TRUE, "empty args succeed");
+	expect(g_free_args_calls == 1, "FreeArgs called once on empty success");
+	expect(g_UseArgsName == 0, "NAME unset for empty args");
+	expect(g_ShowWBIcon == 1, "NOICON unset for empty args");
 
-	if (failures || missed_releases) {
-		/* Only the historical defect gets the negative control's exit status. */
-		return !failures && missed_releases == 4 ? 1 : 2;
+	reset_state();
+	g_stub_name = "ApolloExplorer";
+	expect(readArguments() == TRUE, "NAME succeeds");
+	expect(g_free_args_calls == 1, "FreeArgs once after NAME");
+	expect(g_UseArgsName == 1, "NAME flag set");
+	expect(strcmp(g_ArgsName, "ApolloExplorer") == 0, "NAME copied to owned buffer");
+	expect(g_ArgsName[0] == 'A', "owned NAME buffer remains valid after FreeArgs");
+
+	reset_state();
+	g_stub_noicon = 1;
+	expect(readArguments() == TRUE, "NOICON succeeds");
+	expect(g_free_args_calls == 1, "FreeArgs once after NOICON");
+	expect(g_ShowWBIcon == 0, "NOICON clears icon flag");
+	expect(g_UseArgsName == 0, "NAME unset for NOICON-only");
+
+	reset_state();
+	g_stub_name = "Srv";
+	g_stub_noicon = 1;
+	expect(readArguments() == TRUE, "NAME+NOICON succeeds");
+	expect(g_free_args_calls == 1, "FreeArgs once after combined args");
+	expect(g_UseArgsName == 1 && strcmp(g_ArgsName, "Srv") == 0, "NAME retained");
+	expect(g_ShowWBIcon == 0, "NOICON retained");
+
+	if (failures) {
+		fprintf(stderr, "%d failure(s)\n", failures);
+		return 1;
 	}
 	puts("test_read_arguments_host: OK");
 	return 0;

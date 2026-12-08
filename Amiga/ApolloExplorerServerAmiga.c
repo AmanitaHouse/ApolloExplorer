@@ -70,6 +70,8 @@ static BOOL waitForAck( struct MsgPort *replyPort, struct Message *expected, ULO
 
 /*****************************************************************************/
 
+#define ARGS_TEMPLATE "NAME/K,NOICON/s"
+BOOL readArguments( )
 #include "read_arguments.inc"
 
 int main(int argc, char *argv[])

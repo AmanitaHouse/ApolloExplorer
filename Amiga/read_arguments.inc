@@ -1,9 +1,10 @@
-#define ARGS_TEMPLATE "NAME/K,NOICON/s"
-BOOL readArguments( )
+/* Shared readArguments() body for ApolloExplorerServerAmiga.c and host tests.
+ * Keep behaviour identical: consume NAME/NOICON into owned state, then FreeArgs.
+ */
 {
 	LONG result[2] = { 0, 0 };
 	struct RDArgs *rdargs = NULL;
-
+	
 	//Get the string supplied at execution
 	STRPTR cmdLineArgs = GetArgStr();
 	if( cmdLineArgs == NULL )
