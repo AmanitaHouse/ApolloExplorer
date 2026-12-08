@@ -36,7 +36,7 @@ ApolloExplorerServer_SRC	= ApolloExplorerServerAmiga.c \
 ApolloExplorerTool			= ApolloExplorerTool
 ApolloExplorerTool_SRC 		= ApolloExplorerTool.c
 
-${ApolloExplorerServer}: 
+${ApolloExplorerServer}: ${ApolloExplorerServer_SRC} read_arguments.inc
 	@$(C_COMPILER) ${C_FLAGS} -I.. ${ApolloExplorerServer_SRC} -lamiga -o ${ApolloExplorerServer}
 	
 ${ApolloExplorerTool}:
@@ -45,10 +45,23 @@ ${ApolloExplorerTool}:
 all: clean ${ApolloExplorerServer} ${ApolloExplorerTool}
 	
 # Host-side FreeArgs regression (stubs; does not contact an Amiga target).
-host-test-read-arguments:
-	gcc -O2 -Wall -Wextra -o tests/test_read_arguments_host tests/test_read_arguments_host.c
+HOSTCC ?= cc
+HOSTCFLAGS ?= -O2 -Wall -Wextra
+
+tests/test_read_arguments_host: tests/test_read_arguments_host.c read_arguments.inc
+	$(HOSTCC) $(HOSTCFLAGS) -o $@ $<
+
+tests/test_read_arguments_defective: tests/test_read_arguments_host.c tests/fixtures/read_arguments_defective.inc
+	$(HOSTCC) $(HOSTCFLAGS) -DTEST_DEFECTIVE_READ_ARGUMENTS -o $@ $<
+
+.PHONY: host-test-read-arguments
+host-test-read-arguments: tests/test_read_arguments_host tests/test_read_arguments_defective
 	./tests/test_read_arguments_host
+	@status=0; ./tests/test_read_arguments_defective || status=$$?; \
+		if [ "$$status" -ne 1 ]; then \
+			echo "Unexpected defective fixture exit: $$status (expected 1)" >&2; exit 1; \
+		fi; echo "Defective fixture failed as expected (exit 1)"
 
 clean:
-	rm -f ${ApolloExplorerServer} ${ApolloExplorerTool} tests/test_read_arguments_host
+	rm -f ${ApolloExplorerServer} ${ApolloExplorerTool} tests/test_read_arguments_host tests/test_read_arguments_defective
 
